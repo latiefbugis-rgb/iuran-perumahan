@@ -80,11 +80,21 @@ function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k,
 /** Gateway WA (Fonnte) aktif jika token diisi. Tanpa gateway: mode formulir + tombol WA manual. */
 function waAktif_() { return !!prop_('FONNTE_TOKEN'); }
 
+/**
+ * URL web app. ScriptApp.getService().getUrl() TIDAK dapat diandalkan bila dipanggil dari menu
+ * spreadsheet (bisa memberi alamat deployment lain), jadi urutannya:
+ * 1) URL yang diisi lewat menu "Isi URL aplikasi", atau yang tercatat saat halaman web dibuka;
+ * 2) getService().getUrl() sebagai cadangan.
+ */
 function urlApp_() {
+  const simpan = prop_('WEBAPP_URL');
+  if (simpan) return simpan;
   let u = '';
   try { u = ScriptApp.getService().getUrl() || ''; } catch (e) { /* belum deploy */ }
-  return u || prop_('WEBAPP_URL');
+  return u;
 }
+
+function urlValid_(u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(String(u || '').trim()); }
 function urlFormulir_() { return urlApp_(); }
 function urlDashboard_() { const u = urlApp_(); return u ? u + '?key=' + prop_('ADMIN_KEY') : ''; }
 

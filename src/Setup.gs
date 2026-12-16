@@ -10,7 +10,8 @@
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏠 Iuran')
     .addItem('1. Setup awal (sekali saja)', 'setupAwal')
-    .addItem('2. Lihat link aplikasi (formulir & dashboard)', 'tampilkanLink')
+    .addItem('2. Isi URL aplikasi web (dari Kelola deployment)', 'isiUrlAplikasi')
+    .addItem('3. Lihat link aplikasi (formulir & dashboard)', 'tampilkanLink')
     .addSeparator()
     .addItem('Buat / sinkron sheet bulan ini', 'menuSinkron')
     .addItem('Tes email notifikasi', 'menuTesEmail')
@@ -106,6 +107,18 @@ function menuPasangTrigger() {
   ui.alert('Trigger harian dipasang pada pukul ' + pasangTrigger_() + '.00 WIB.');
 }
 
+function isiUrlAplikasi() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('URL aplikasi web',
+    'Di Apps Script: Terapkan › Kelola deployment › pilih deployment "Aplikasi web" › Salin URL.\n' +
+    'Tempel di sini (harus berisi /macros/s/ dan berakhiran /exec):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const u = r.getResponseText().trim();
+  if (!urlValid_(u)) { ui.alert('URL tidak valid. Pastikan berisi /macros/s/ dan berakhiran /exec (bukan /dev atau /library).'); return; }
+  setProp_('WEBAPP_URL', u);
+  tampilkanLink();
+}
+
 function isiTokenFonnte() {
   const ui = SpreadsheetApp.getUi();
   const r = ui.prompt('Token Fonnte (opsional)',
@@ -120,16 +133,19 @@ function isiTokenFonnte() {
 
 function tampilkanLink() {
   const ui = SpreadsheetApp.getUi();
-  const url = urlApp_();
+  const url = prop_('WEBAPP_URL');
   const html = url
     ? '<p><b>📝 Formulir lapor pembayaran</b> (untuk warga & security; sematkan di deskripsi grup WA):<br>' +
       '<a target="_blank" href="' + url + '">' + url + '</a></p>' +
       '<p><b>🔒 Dashboard bendahara</b> (simpan di HP bendahara, JANGAN disebar):<br>' +
       '<a target="_blank" href="' + urlDashboard_() + '">' + urlDashboard_() + '</a></p>' +
       (waAktif_() ? '<p><b>Webhook Fonnte</b>:<br><code style="word-break:break-all">' + url + '?token=' + prop_('WEBHOOK_TOKEN') + '</code></p>' : '') +
-      '<p style="color:#666">Jika URL berakhiran <code>/dev</code>, gunakan URL <code>/exec</code> dari Deploy › Manage deployments.</p>'
-    : '<p>Setup selesai ✅</p><p>Langkah berikutnya: buka <b>Extensions › Apps Script › Deploy › New deployment › Web app</b> ' +
-      '(Execute as: <i>Me</i>, Who has access: <i>Anyone</i>), lalu buka lagi menu <b>🏠 Iuran › Lihat link aplikasi</b>.</p>';
+      '<p style="color:#666">Link salah? Salin ulang URL dari Apps Script › Terapkan › Kelola deployment, lalu menu <b>🏠 Iuran › 2. Isi URL aplikasi web</b>.</p>'
+    : '<p>Setup selesai ✅</p><p>Langkah berikutnya:</p><ol>' +
+      '<li>Buka <b>Ekstensi › Apps Script › Terapkan › Deployment baru</b>, klik ⚙️ di "Pilih jenis" lalu pilih <b>Aplikasi web</b> ' +
+      '(Jalankan sebagai: <i>Saya</i>, Yang memiliki akses: <i>Siapa saja</i>) › Terapkan.</li>' +
+      '<li>Salin <b>URL aplikasi web</b> (berakhiran <code>/exec</code>).</li>' +
+      '<li>Klik menu <b>🏠 Iuran › 2. Isi URL aplikasi web</b> dan tempel URL tersebut.</li></ol>';
   ui.showModalDialog(
     HtmlService.createHtmlOutput('<div style="font-family:sans-serif;font-size:14px">' + html + '</div>').setWidth(600).setHeight(340),
     'Link Aplikasi Iuran');

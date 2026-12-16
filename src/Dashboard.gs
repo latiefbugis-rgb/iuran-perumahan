@@ -9,7 +9,10 @@
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const nama = String(setting_('Nama Perumahan', ''));
-  try { const u = ScriptApp.getService().getUrl(); if (u && u !== prop_('WEBAPP_URL')) setProp_('WEBAPP_URL', u); } catch (err) { /* abaikan */ }
+  // Di dalam halaman web, getUrl() memberi alamat yang benar: catat agar link di menu/pesan/email tepat
+  if (!prop_('WEBAPP_URL')) {
+    try { const u = ScriptApp.getService().getUrl(); if (urlValid_(u)) setProp_('WEBAPP_URL', u); } catch (err) { /* abaikan */ }
+  }
 
   if (p.key !== undefined) {
     if (!p.key || p.key !== prop_('ADMIN_KEY')) {

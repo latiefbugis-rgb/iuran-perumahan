@@ -1,7 +1,7 @@
 /**
  * KODE LENGKAP APLIKASI IURAN – gabungan semua file src/*.gs
- * Salin SELURUH isi file ini ke file Code.gs di Apps Script.
- * (Dibuat otomatis dari folder src/, jangan diedit di sini.)
+ * Salin SELURUH isi file ini ke file Kode.gs / Code.gs di Apps Script.
+ * (Dibuat otomatis dari folder src/ oleh pasang/buat.sh, jangan diedit di sini.)
  */
 
 /* ======================= Bulan.gs ======================= */
@@ -378,11 +378,21 @@ function setProp_(k, v) { PropertiesService.getScriptProperties().setProperty(k,
 /** Gateway WA (Fonnte) aktif jika token diisi. Tanpa gateway: mode formulir + tombol WA manual. */
 function waAktif_() { return !!prop_('FONNTE_TOKEN'); }
 
+/**
+ * URL web app. ScriptApp.getService().getUrl() TIDAK dapat diandalkan bila dipanggil dari menu
+ * spreadsheet (bisa memberi alamat deployment lain), jadi urutannya:
+ * 1) URL yang diisi lewat menu "Isi URL aplikasi", atau yang tercatat saat halaman web dibuka;
+ * 2) getService().getUrl() sebagai cadangan.
+ */
 function urlApp_() {
+  const simpan = prop_('WEBAPP_URL');
+  if (simpan) return simpan;
   let u = '';
   try { u = ScriptApp.getService().getUrl() || ''; } catch (e) { /* belum deploy */ }
-  return u || prop_('WEBAPP_URL');
+  return u;
 }
+
+function urlValid_(u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(String(u || '').trim()); }
 function urlFormulir_() { return urlApp_(); }
 function urlDashboard_() { const u = urlApp_(); return u ? u + '?key=' + prop_('ADMIN_KEY') : ''; }
 
@@ -526,7 +536,10 @@ function namaDariWA_(wa, cadangan) {
 function doGet(e) {
   const p = (e && e.parameter) || {};
   const nama = String(setting_('Nama Perumahan', ''));
-  try { const u = ScriptApp.getService().getUrl(); if (u && u !== prop_('WEBAPP_URL')) setProp_('WEBAPP_URL', u); } catch (err) { /* abaikan */ }
+  // Di dalam halaman web, getUrl() memberi alamat yang benar: catat agar link di menu/pesan/email tepat
+  if (!prop_('WEBAPP_URL')) {
+    try { const u = ScriptApp.getService().getUrl(); if (urlValid_(u)) setProp_('WEBAPP_URL', u); } catch (err) { /* abaikan */ }
+  }
 
   if (p.key !== undefined) {
     if (!p.key || p.key !== prop_('ADMIN_KEY')) {
@@ -1468,7 +1481,8 @@ function emailKeBendahara_(subjek, bagian) {
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('🏠 Iuran')
     .addItem('1. Setup awal (sekali saja)', 'setupAwal')
-    .addItem('2. Lihat link aplikasi (formulir & dashboard)', 'tampilkanLink')
+    .addItem('2. Isi URL aplikasi web (dari Kelola deployment)', 'isiUrlAplikasi')
+    .addItem('3. Lihat link aplikasi (formulir & dashboard)', 'tampilkanLink')
     .addSeparator()
     .addItem('Buat / sinkron sheet bulan ini', 'menuSinkron')
     .addItem('Tes email notifikasi', 'menuTesEmail')
@@ -1564,6 +1578,18 @@ function menuPasangTrigger() {
   ui.alert('Trigger harian dipasang pada pukul ' + pasangTrigger_() + '.00 WIB.');
 }
 
+function isiUrlAplikasi() {
+  const ui = SpreadsheetApp.getUi();
+  const r = ui.prompt('URL aplikasi web',
+    'Di Apps Script: Terapkan › Kelola deployment › pilih deployment "Aplikasi web" › Salin URL.\n' +
+    'Tempel di sini (harus berisi /macros/s/ dan berakhiran /exec):', ui.ButtonSet.OK_CANCEL);
+  if (r.getSelectedButton() !== ui.Button.OK) return;
+  const u = r.getResponseText().trim();
+  if (!urlValid_(u)) { ui.alert('URL tidak valid. Pastikan berisi /macros/s/ dan berakhiran /exec (bukan /dev atau /library).'); return; }
+  setProp_('WEBAPP_URL', u);
+  tampilkanLink();
+}
+
 function isiTokenFonnte() {
   const ui = SpreadsheetApp.getUi();
   const r = ui.prompt('Token Fonnte (opsional)',
@@ -1578,16 +1604,19 @@ function isiTokenFonnte() {
 
 function tampilkanLink() {
   const ui = SpreadsheetApp.getUi();
-  const url = urlApp_();
+  const url = prop_('WEBAPP_URL');
   const html = url
     ? '<p><b>📝 Formulir lapor pembayaran</b> (untuk warga & security; sematkan di deskripsi grup WA):<br>' +
       '<a target="_blank" href="' + url + '">' + url + '</a></p>' +
       '<p><b>🔒 Dashboard bendahara</b> (simpan di HP bendahara, JANGAN disebar):<br>' +
       '<a target="_blank" href="' + urlDashboard_() + '">' + urlDashboard_() + '</a></p>' +
       (waAktif_() ? '<p><b>Webhook Fonnte</b>:<br><code style="word-break:break-all">' + url + '?token=' + prop_('WEBHOOK_TOKEN') + '</code></p>' : '') +
-      '<p style="color:#666">Jika URL berakhiran <code>/dev</code>, gunakan URL <code>/exec</code> dari Deploy › Manage deployments.</p>'
-    : '<p>Setup selesai ✅</p><p>Langkah berikutnya: buka <b>Extensions › Apps Script › Deploy › New deployment › Web app</b> ' +
-      '(Execute as: <i>Me</i>, Who has access: <i>Anyone</i>), lalu buka lagi menu <b>🏠 Iuran › Lihat link aplikasi</b>.</p>';
+      '<p style="color:#666">Link salah? Salin ulang URL dari Apps Script › Terapkan › Kelola deployment, lalu menu <b>🏠 Iuran › 2. Isi URL aplikasi web</b>.</p>'
+    : '<p>Setup selesai ✅</p><p>Langkah berikutnya:</p><ol>' +
+      '<li>Buka <b>Ekstensi › Apps Script › Terapkan › Deployment baru</b>, klik ⚙️ di "Pilih jenis" lalu pilih <b>Aplikasi web</b> ' +
+      '(Jalankan sebagai: <i>Saya</i>, Yang memiliki akses: <i>Siapa saja</i>) › Terapkan.</li>' +
+      '<li>Salin <b>URL aplikasi web</b> (berakhiran <code>/exec</code>).</li>' +
+      '<li>Klik menu <b>🏠 Iuran › 2. Isi URL aplikasi web</b> dan tempel URL tersebut.</li></ol>';
   ui.showModalDialog(
     HtmlService.createHtmlOutput('<div style="font-family:sans-serif;font-size:14px">' + html + '</div>').setWidth(600).setHeight(340),
     'Link Aplikasi Iuran');

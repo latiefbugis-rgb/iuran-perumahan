@@ -101,6 +101,11 @@ eq('linkWA', run(`linkWA_('0812 34', 'Halo *A*')`), 'https://wa.me/6281234?text=
 
 /* ---------- Halaman web ---------- */
 eq('tanpa parameter → formulir', run(`doGet({parameter:{}})`).page, 'Lapor');
+eq('URL valid hanya /macros/s/.../exec', run(`[urlValid_('https://script.google.com/macros/s/AKfy-1_x/exec'), urlValid_('https://script.google.com/macros/library/d/1Mx/1'), urlValid_('https://script.google.com/macros/s/AKfy/dev')]`), [true, false, false]);
+eq('doGet mencatat URL web app', props.WEBAPP_URL, 'https://script.google.com/macros/s/APP/exec');
+props.WEBAPP_URL = 'https://script.google.com/macros/s/BENAR/exec';
+eq('URL tersimpan diutamakan di atas getService()', run('urlFormulir_()'), 'https://script.google.com/macros/s/BENAR/exec');
+props.WEBAPP_URL = 'https://script.google.com/macros/s/APP/exec';
 eq('key benar → dashboard', run(`doGet({parameter:{key:'adm'}})`).page, 'Dashboard');
 eq('key salah → ditolak', run(`doGet({parameter:{key:'x'}})`).page, 'html');
 

@@ -43,7 +43,7 @@ const props = { SPREADSHEET_ID: 'SSID', WEBHOOK_TOKEN: 'tok', ADMIN_KEY: 'adm' }
 const emails = [];
 const sent = [];
 let fileSeq = 0; const files = {};
-class Folder { constructor(n) { this.n = n; this.kids = {}; } getFoldersByName(n) { const k = this.kids[n]; return { hasNext: () => !!k, next: () => k }; } createFolder(n) { return this.kids[n] = new Folder(n); } createFile(b) { const id = 'F' + (++fileSeq); const f = { id, name: b.getName(), folder: this.n, getId: () => id, getUrl: () => 'https://drive/' + id, setName(n) { this.name = n; }, getName() { return this.name; }, getMimeType: () => 'image/jpeg', moveTo(fo) { this.folder = fo.n; }, setSharing() {} }; files[id] = f; return f; } getUrl() { return 'https://drive/root'; } getId() { return 'ROOT'; } }
+class Folder { constructor(n) { this.n = n; this.kids = {}; } getName() { return this.n; } getFoldersByName(n) { const k = this.kids[n]; return { hasNext: () => !!k, next: () => k }; } createFolder(n) { return this.kids[n] = new Folder(n); } createFile(b) { const id = 'F' + (++fileSeq); const f = { id, name: b.getName(), folder: this.n, getId: () => id, getUrl: () => 'https://drive.google.com/file/d/' + id + '/view', setName(n) { this.name = n; }, getName() { return this.name; }, getMimeType: () => 'image/jpeg', moveTo(fo) { this.folder = fo.n; }, setSharing() { this.publik = true; } }; files[id] = f; return f; } getUrl() { return 'https://drive/root'; } getId() { return 'ROOT'; } getFolders() { const l = Object.values(this.kids); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } getFiles() { const l = Object.values(files).filter(f => f.folder === this.n); let i = 0; return { hasNext: () => i < l.length, next: () => l[i++] }; } }
 const root = new Folder('root');
 const ctx = {
   console,
@@ -274,6 +274,27 @@ const nE = emails.length;
 run('jalankanHarian()');
 eq('tgl 6: email gajian security', emails.length > nE && emails.at(-1).htmlBody.includes('Gajian security hari ini'), true);
 ctx.Date = RealDate2;
+
+/* ---------- Aplikasi web (PWA): API JSON & halaman Kas Warga ---------- */
+const rpc = (fn, args) => JSON.parse(run(`doPost(${JSON.stringify({ parameter: {}, postData: { contents: JSON.stringify({ rpc: fn, args }) } })})`));
+eq('rpc publik: apiFormAwal', rpc('apiFormAwal', []).ok, true);
+eq('rpc bendahara tanpa kunci ditolak', rpc('apiAwal', ['salah']), { ok: false, error: 'Akses ditolak' });
+eq('rpc bendahara dengan kunci', rpc('apiAwal', ['adm']).ok, true);
+eq('rpc fungsi internal tidak bisa dipanggil', [rpc('verifikasi_', ['M0001']).ok, rpc('constructor', []).ok, rpc('toString', []).ok], [false, false, false]);
+eq('webhook gateway tetap butuh token', run(`doPost({parameter:{}, postData:{contents:'{"message":"OK M1"}'}})`), '{"ok":false,"error":"unauthorized"}');
+const kas = rpc('apiKasPublik', [feb]).data;
+eq('kas warga: ringkasan bulan', [kas.bulan, kas.rumah.length, kas.sisa === kas.danaAwal + kas.pemasukan - kas.pengeluaran || kas.sisa === 0], [feb, 3, true]);
+eq('kas warga: tanpa nomor WA & tanpa nama (default)', JSON.stringify(kas).includes('62812111') || kas.rumah.some(r => r.nama), false);
+eq('kas warga: daftar bulan terbaru dulu', kas.daftarBulan[0], run('daftarSheetBulan_()').slice(-1)[0]);
+const kasJan = rpc('apiKasPublik', ['januari 2027']).data;
+eq('kas warga: id foto bukti pemasukan', kasJan.rumah.filter(r => r.nominal > 0).every(r => r.bukti.length > 0 && r.bukti.every(id => /^F\d+$/.test(id))), true);
+eq('kas warga: pengeluaran ikut tampil', kasJan.keluar.length > 0, true);
+eq('foto bukti terarsip dibuka untuk warga', Object.values(files).filter(f => /2027/.test(f.folder)).every(f => f.publik), true);
+run(`_settingCache = null; getSS_().getSheetByName(APP.SH.PENGATURAN).appendRow(['Halaman Kas Warga','TIDAK','']); _settingCache = null; CacheService.getScriptCache().put('kas_januari_2027', '')`);
+eq('halaman kas bisa dimatikan', rpc('apiKasPublik', ['januari 2027']).data, { nonaktif: true });
+run(`getSS_().getSheetByName(APP.SH.PENGATURAN).appendRow(['URL Aplikasi Warga','https://akun.github.io/iuran-perumahan','']); _settingCache = null`);
+eq('link formulir & dashboard memakai aplikasi GitHub Pages', run('[urlFormulir_(), urlDashboard_()]'), ['https://akun.github.io/iuran-perumahan/', 'https://akun.github.io/iuran-perumahan/admin.html#key=adm']);
+eq('menu buka foto bukti lama', run('bagikanBuktiLama_()') >= 0, true);
 
 /* ---------- Keamanan: fungsi internal tidak dapat dipanggil dari halaman ---------- */
 const publik = Object.keys(ctx).length ? run(`Object.getOwnPropertyNames(this).filter(n => typeof this[n] === 'function' && /^[a-z]/.test(n) && !n.endsWith('_') && !Object.prototype.hasOwnProperty.call(globalThis, n))`) : [];

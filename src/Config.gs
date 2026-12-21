@@ -49,6 +49,9 @@ const SETTING_DEFAULTS = [
   ['Kode Lapor', '', 'Opsional. Jika diisi, formulir lapor meminta kode ini (tulis di deskripsi grup) untuk mencegah laporan iseng'],
   ['Kirim Laporan ke Grup Warga', 'YA', 'YA/TIDAK – laporan kas bulanan juga dikirim ke grup warga'],
   ['Bagikan Link Bukti', 'TIDAK', 'YA = siapa pun yang punya link bisa melihat foto bukti'],
+  ['Halaman Kas Warga', 'YA', 'YA = semua warga bisa melihat laporan kas & foto bukti di aplikasi (nomor WA tidak pernah ditampilkan)'],
+  ['Tampilkan Nama Warga', 'TIDAK', 'YA = halaman Kas Warga menampilkan nama warga, TIDAK = hanya nomor rumah'],
+  ['URL Aplikasi Warga', '', 'Alamat aplikasi di GitHub Pages, mis. https://akun.github.io/iuran-perumahan/ (kosong = pakai URL Apps Script)'],
   ['Mode Debug', 'TIDAK', 'YA = catat isi mentah webhook ke sheet Log (untuk pengecekan awal)'],
 ];
 
@@ -95,8 +98,16 @@ function urlApp_() {
 }
 
 function urlValid_(u) { return /^https:\/\/script\.google\.com\/(a\/[^/]+\/)?macros\/s\/[\w-]+\/exec$/.test(String(u || '').trim()); }
-function urlFormulir_() { return urlApp_(); }
-function urlDashboard_() { const u = urlApp_(); return u ? u + '?key=' + prop_('ADMIN_KEY') : ''; }
+function urlPwa_() {
+  const u = String(setting_('URL Aplikasi Warga', '')).trim();
+  return /^https:\/\/\S+$/.test(u) ? u.replace(/\/?$/, '/') : '';
+}
+function urlFormulir_() { return urlPwa_() || urlApp_(); }
+function urlDashboard_() {
+  const p = urlPwa_();
+  if (p) return p + 'admin.html#key=' + prop_('ADMIN_KEY');
+  const u = urlApp_(); return u ? u + '?key=' + prop_('ADMIN_KEY') : '';
+}
 
 /* ---------------- Format & normalisasi ---------------- */
 

@@ -53,7 +53,7 @@ function arsipkanBukti_(fileId, namaBulanStr, namaBaru) {
   const f = DriveApp.getFileById(fileId);
   f.moveTo(pastikanFolderBulan_(namaBulanStr));
   if (namaBaru) f.setName(bersihkanNamaFile_(namaBaru) + ekstensi_(f.getName(), f.getMimeType()));
-  if (yes_(setting_('Bagikan Link Bukti', 'TIDAK'))) {
+  if (buktiTerbuka_()) {
     try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* kebijakan domain */ }
   }
   return f.getUrl();

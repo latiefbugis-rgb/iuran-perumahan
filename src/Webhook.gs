@@ -20,7 +20,12 @@
  */
 
 function doPost(e) {
-  const out = o => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+  const out = jsonOut_;
+  // Panggilan dari aplikasi web (PWA): {"rpc": "...", "args": [...]}
+  let rpc = null;
+  try { rpc = JSON.parse((e && e.postData && e.postData.contents) || '{}'); } catch (err) { rpc = null; }
+  if (rpc && typeof rpc.rpc === 'string') return jalankanRpc_(rpc);
+
   const token = (e && e.parameter && e.parameter.token) || '';
   if (!token || token !== prop_('WEBHOOK_TOKEN')) return out({ ok: false, error: 'unauthorized' });
 

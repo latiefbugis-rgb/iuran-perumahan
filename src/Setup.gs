@@ -15,6 +15,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Buat / sinkron sheet bulan ini', 'menuSinkron')
     .addItem('Tes email notifikasi', 'menuTesEmail')
+    .addItem('Buka foto bukti lama untuk warga (halaman Kas)', 'menuBagikanBukti')
     .addItem('Pasang ulang trigger otomatis', 'menuPasangTrigger')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Opsional: gateway WA (Fonnte)')
@@ -136,7 +137,8 @@ function tampilkanLink() {
   const url = prop_('WEBAPP_URL');
   const html = url
     ? '<p><b>📝 Formulir lapor pembayaran</b> (untuk warga & security; sematkan di deskripsi grup WA):<br>' +
-      '<a target="_blank" href="' + url + '">' + url + '</a></p>' +
+      '<a target="_blank" href="' + urlFormulir_() + '">' + urlFormulir_() + '</a></p>' +
+      (urlPwa_() ? '' : '<p style="color:#666">Ingin tampilan seperti aplikasi (ikon di layar HP)? Isi <b>URL Aplikasi Warga</b> di sheet Pengaturan (lihat README).</p>') +
       '<p><b>🔒 Dashboard bendahara</b> (simpan di HP bendahara, JANGAN disebar):<br>' +
       '<a target="_blank" href="' + urlDashboard_() + '">' + urlDashboard_() + '</a></p>' +
       (waAktif_() ? '<p><b>Webhook Fonnte</b>:<br><code style="word-break:break-all">' + url + '?token=' + prop_('WEBHOOK_TOKEN') + '</code></p>' : '') +
@@ -155,6 +157,11 @@ function menuSinkron() {
   const ui = SpreadsheetApp.getUi();
   const n = denganKunci_(() => sinkronWarga_(namaBulan_()));
   ui.alert('Sheet "' + namaBulan_() + '" siap. ' + n + ' rumah baru ditambahkan.');
+}
+
+function menuBagikanBukti() {
+  const ui = SpreadsheetApp.getUi();
+  ui.alert(bagikanBuktiLama_() + ' foto bukti sekarang bisa dilihat warga di halaman Kas.');
 }
 
 function menuTesEmail() {

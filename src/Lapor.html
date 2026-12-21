@@ -8,14 +8,45 @@
   * { box-sizing:border-box; }
   [hidden] { display:none !important; }
   body { margin:0; font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); font-size:15px; }
-  header { background:var(--blue); color:#fff; padding:18px 16px 14px; }
+  header { background:linear-gradient(135deg,#1a73e8,#1557b0); color:#fff; padding:18px 16px 16px; padding-top:calc(18px + env(safe-area-inset-top)); }
   header h1 { margin:0; font-size:18px; }
   header p { margin:4px 0 0; opacity:.9; font-size:13px; }
   main { max-width:520px; margin:0 auto; padding:14px; }
   .tabs { display:flex; background:#fff; border:1px solid var(--line); border-radius:10px; overflow:hidden; margin-bottom:12px; }
   .tabs button { flex:1; padding:11px; border:0; background:none; font-size:15px; color:var(--muted); cursor:pointer; }
   .tabs button.on { background:#e8f0fe; color:var(--blue); font-weight:600; }
-  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; margin-bottom:12px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:12px; box-shadow:0 1px 2px rgba(16,24,40,.04); }
+  /* ---- Laporan kas ---- */
+  .kas-top { display:flex; gap:8px; margin-bottom:12px; }
+  .kas-top select { flex:1; }
+  .saldo { background:linear-gradient(135deg,#0f9d58,#0b7a43); color:#fff; border:0; }
+  .saldo .lbl { font-size:13px; opacity:.9; }
+  .saldo .big { font-size:30px; font-weight:700; margin:2px 0 12px; letter-spacing:.3px; }
+  .mini { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .mini div { background:rgba(255,255,255,.14); border-radius:8px; padding:8px; font-size:12px; }
+  .mini b { display:block; font-size:13px; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .prog { height:10px; background:#e9edf2; border-radius:6px; overflow:hidden; margin:8px 0 4px; }
+  .prog i { display:block; height:100%; background:var(--green); border-radius:6px; }
+  .chip { display:inline-block; padding:6px 10px; border-radius:16px; font-size:13px; background:#fef7e0; color:#8a5a00; margin-top:8px; }
+  .filter { display:flex; gap:6px; margin:4px 0 10px; }
+  .filter button { flex:1; padding:8px; border:1px solid #cfd4dc; background:#fff; border-radius:8px; font-size:13px; color:var(--muted); cursor:pointer; font-family:inherit; }
+  .filter button.on { border-color:var(--blue); background:#e8f0fe; color:var(--blue); font-weight:600; }
+  .blok { font-size:12px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.5px; margin:14px 0 4px; }
+  .row { display:flex; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); }
+  .row:last-child { border-bottom:0; }
+  .row .no { min-width:64px; font-weight:700; }
+  .row .no small { display:block; font-weight:400; color:var(--muted); font-size:12px; }
+  .row .ket { flex:1; font-size:13px; color:var(--muted); min-width:0; }
+  .row .ket b { color:var(--ink); font-weight:600; font-size:14px; display:block; }
+  .row .rp { font-weight:600; white-space:nowrap; text-align:right; }
+  .st { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; font-weight:600; }
+  .st.ok { background:#e6f4ea; color:var(--green); } .st.no { background:#fdecea; color:var(--red); }
+  .thumbs { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
+  .thumbs img, .thumbs a { width:46px; height:46px; border-radius:6px; object-fit:cover; border:1px solid var(--line); background:#f2f4f7; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:20px; text-decoration:none; }
+  .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9; padding:16px; }
+  .lightbox img { max-width:100%; max-height:80vh; border-radius:8px; background:#222; }
+  .lightbox a, .lightbox button { color:#fff; margin-top:12px; font-size:15px; background:none; border:1px solid rgba(255,255,255,.5); border-radius:8px; padding:8px 14px; text-decoration:none; font-family:inherit; }
+  .foot { text-align:center; font-size:12px; color:var(--muted); margin:8px 0 24px; }
   .rek { display:flex; align-items:center; gap:8px; background:#f0f7ff; border:1px dashed #9cc3f5; border-radius:8px; padding:10px 12px; font-size:14px; }
   .rek b { flex:1; }
   label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; font-weight:600; }
@@ -48,13 +79,18 @@
 </head>
 <body>
 <header>
-  <h1>🏠 Iuran <?= namaPerumahan ?></h1>
-  <p>Lapor pembayaran iuran (transfer / tunai)</p>
+  <h1>🏠 Iuran <span class="namaPrm"><?= namaPerumahan ?></span></h1>
+  <p>Laporan kas & lapor pembayaran iuran</p>
 </header>
 <main>
-  <div class="tabs"><button class="on" data-t="lapor">📝 Lapor bayar</button><button data-t="cek">🔍 Cek status</button></div>
+  <div class="tabs"><button class="on" data-t="kas">📊 Kas</button><button data-t="lapor">📝 Lapor</button><button data-t="cek">🔍 Cek</button></div>
 
-  <section id="lapor">
+  <section id="kas">
+    <div class="kas-top"><select id="kasBulan"></select><button class="kecil" id="kasMuat" title="Muat ulang">↻ Muat ulang</button></div>
+    <div id="kasIsi"><div class="card hint">Memuat laporan kas…</div></div>
+  </section>
+
+  <section id="lapor" hidden>
     <div id="formBox">
       <div class="card">
         <div class="rek">💳 <b id="rek">…</b><button class="kecil" id="salinRek">Salin</button></div>
@@ -144,14 +180,89 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 const val = n => (document.querySelector('input[name=' + n + ']:checked') || {}).value;
-const call = (fn, ...a) => new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
+/* Di Apps Script memakai google.script.run; di aplikasi (GitHub Pages) memakai API JSON */
+const call = (fn, ...a) => window.IURAN_API
+  ? fetch(window.IURAN_API, { method: 'POST', body: JSON.stringify({ rpc: fn, args: a }) })
+      .catch(() => { throw new Error('Tidak dapat terhubung. Periksa koneksi internet lalu coba lagi.'); })
+      .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || 'Terjadi kesalahan'); return j.data; })
+  : new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](...a));
 const simpan = (k, v) => { try { localStorage.setItem('iuran_' + k, v); } catch (e) {} };
 const ambil = k => { try { return localStorage.getItem('iuran_' + k) || ''; } catch (e) { return ''; } };
 
-document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x === b));
-  $('#lapor').hidden = b.dataset.t !== 'lapor'; $('#cek').hidden = b.dataset.t !== 'cek';
+function bukaTab(t) {
+  document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x.dataset.t === t));
+  ['kas', 'lapor', 'cek'].forEach(id => { $('#' + id).hidden = id !== t; });
+}
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => bukaTab(b.dataset.t));
+if (/lapor|cek/.test(location.hash)) bukaTab(location.hash.slice(1));
+
+/* ---------- Laporan kas untuk semua warga ---------- */
+let KAS = null, FILTER = 'semua';
+const thumb = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 200);
+const blokDari = r => String(r).split(/[-\/. ]/)[0].toUpperCase() || '-';
+function tglPendek(t) { const m = String(t).match(/^(\d{1,2})\/(\d{1,2})/); return m ? m[1] + ' ' + ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][m[2] - 1] : t; }
+function gambarBukti(ids) {
+  if (!ids || !ids.length) return '';
+  return '<div class="thumbs">' + ids.map(id => `<img loading="lazy" src="${thumb(id)}" data-id="${esc(id)}" alt="bukti" onerror="this.outerHTML='<a data-id=&quot;${esc(id)}&quot;>📄</a>'">`).join('') + '</div>';
+}
+document.addEventListener('click', e => {
+  const t = e.target.closest('[data-id]');
+  if (!t || !t.closest('#kasIsi')) return;
+  const id = t.dataset.id, box = document.createElement('div');
+  box.className = 'lightbox';
+  box.innerHTML = `<img src="${thumb(id, 1600)}" alt="bukti"><div><a href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener">Buka di Google Drive</a> <button>Tutup</button></div>`;
+  box.onclick = ev => { if (ev.target === box || ev.target.tagName === 'BUTTON') box.remove(); };
+  document.body.appendChild(box);
 });
+async function muatKas(bulan) {
+  const el = $('#kasIsi');
+  if (!KAS) el.innerHTML = '<div class="card hint">Memuat laporan kas…</div>';
+  $('#kasMuat').textContent = 'Memuat…';
+  try {
+    KAS = await call('apiKasPublik', bulan || '');
+    if (KAS.nonaktif) { el.innerHTML = '<div class="card hint">Laporan kas belum dibuka untuk warga.</div>'; return; }
+    $('#kasBulan').innerHTML = KAS.daftarBulan.map(b => `<option ${b === KAS.bulan ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    if (KAS.nama) document.querySelectorAll('.namaPrm').forEach(e => e.textContent = KAS.nama);
+    gambarKas();
+  } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message || e)}</div>`; }
+  finally { $('#kasMuat').textContent = '↻ Muat ulang'; }
+}
+function gambarKas() {
+  const k = KAS, q = ($('#kasCari') || {}).value || '';
+  const lunas = k.rumah.filter(r => r.nominal > 0).length, total = k.rumah.length;
+  const pct = total ? Math.round(lunas * 100 / total) : 0;
+  const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === (r.nominal > 0)) &&
+    (!q || (r.rumah + ' ' + r.nama).toLowerCase().includes(q.toLowerCase())));
+  let blok = '', baris = '';
+  list.forEach(r => {
+    const b = blokDari(r.rumah);
+    if (b !== blok) { baris += `<div class="blok">Blok ${esc(b)}</div>`; blok = b; }
+    baris += `<div class="row"><div class="no">${esc(r.rumah)}${r.nama ? `<small>${esc(r.nama)}</small>` : ''}</div>
+      <div class="ket">${r.nominal > 0 ? `<span class="st ok">✓ Lunas</span> ${esc(tglPendek(r.tgl))} · ${r.metode === 'CASH' ? 'Tunai' : 'Transfer'}` : '<span class="st no">Belum bayar</span>'}${gambarBukti(r.bukti)}</div>
+      <div class="rp">${r.nominal > 0 ? rp(r.nominal) : ''}</div></div>`;
+  });
+  const grup = {};
+  k.keluar.forEach(x => { const g = x.ket.split(' (')[0]; (grup[g] = grup[g] || []).push(x); });
+  const keluar = k.keluar.map(x => `<div class="row"><div class="ket"><b>${esc(x.ket)}</b>${esc(tglPendek(x.tgl))}${gambarBukti(x.bukti)}</div><div class="rp">${rp(x.nominal)}</div></div>`).join('');
+  $('#kasIsi').innerHTML = `
+    <div class="card saldo"><div class="lbl">Sisa dana ${esc(k.bulan)}</div><div class="big">${rp(k.sisa)}</div>
+      <div class="mini"><div>Dana awal<b>${rp(k.danaAwal)}</b></div><div>Pemasukan<b>${rp(k.pemasukan)}</b></div><div>Pengeluaran<b>${rp(k.pengeluaran)}</b></div></div></div>
+    <div class="card"><b>${lunas} dari ${total} rumah sudah bayar</b> <span class="hint">(${pct}%)</span>
+      <div class="prog"><i style="width:${pct}%"></i></div>
+      ${k.menunggu ? `<span class="chip">⏳ ${k.menunggu} laporan sedang diperiksa bendahara</span>` : ''}</div>
+    <div class="card"><b>💰 Pembayaran warga</b>
+      <div class="filter">${['semua', 'lunas', 'belum'].map(f => `<button data-f="${f}" class="${f === FILTER ? 'on' : ''}">${{ semua: 'Semua', lunas: 'Sudah bayar', belum: 'Belum bayar' }[f]}</button>`).join('')}</div>
+      <input id="kasCari" placeholder="🔍 Cari nomor rumah${k.tampilNama ? ' / nama' : ''}" value="${esc(q)}">
+      ${baris || '<p class="hint">Tidak ada data.</p>'}</div>
+    <div class="card"><b>🧾 Pengeluaran</b>${keluar || '<p class="hint">Belum ada pengeluaran bulan ini.</p>'}</div>
+    <div class="foot">Diperbarui ${esc(k.diperbarui)} · ketuk foto untuk memperbesar</div>`;
+  document.querySelectorAll('.filter button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; gambarKas(); });
+  const cari = $('#kasCari');
+  cari.oninput = () => { const pos = cari.selectionStart; gambarKas(); const c = $('#kasCari'); c.focus(); c.setSelectionRange(pos, pos); };
+}
+$('#kasBulan').onchange = () => muatKas($('#kasBulan').value);
+$('#kasMuat').onclick = () => muatKas($('#kasBulan').value);
+muatKas();
 
 function atur() {
   const sec = val('pelapor') === 'SECURITY';
@@ -271,6 +382,7 @@ $('#btnCek').onclick = async () => {
 (async function () {
   try {
     M = await call('apiFormAwal');
+    if (M.nama) document.querySelectorAll('.namaPrm').forEach(e => e.textContent = M.nama);
     $('#rek').textContent = M.rekening || '-';
     const opsiRumah = '<option value="">– pilih –</option>' + M.rumah.map(r => `<option>${esc(r.rumah)}</option>`).join('');
     $('#rumah').innerHTML = opsiRumah; $('#cekRumah').innerHTML = opsiRumah;

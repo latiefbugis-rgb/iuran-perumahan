@@ -63,7 +63,7 @@
 </head>
 <body>
 <header>
-  <h1>🏠 Iuran <?= namaPerumahan ?></h1>
+  <h1>🏠 Iuran <span class="namaPrm"><?= namaPerumahan ?></span></h1>
   <select id="bulan" title="Pilih bulan"></select>
 </header>
 <nav>
@@ -129,6 +129,7 @@
       <div class="grid2">
         <button class="b" data-aksi="sinkron">🔄 Sinkron data warga ke sheet bulan</button>
         <button class="b" data-aksi="email">✉️ Tes email notifikasi</button>
+        <button class="b" data-aksi="bagikan">🖼️ Buka foto bukti lama untuk warga</button>
       </div>
       <p><a id="lnkSS" target="_blank">📗 Buka spreadsheet</a></p>
       <p><a id="lnkDrive" target="_blank">📁 Buka folder bukti di Google Drive</a></p>
@@ -146,6 +147,11 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 const rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
 
 function call(fn, ...args) {
+  if (window.IURAN_API) {
+    return fetch(window.IURAN_API, { method: 'POST', body: JSON.stringify({ rpc: fn, args: [KEY].concat(args) }) })
+      .catch(() => { throw new Error('Tidak dapat terhubung. Periksa koneksi internet.'); })
+      .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error || 'Terjadi kesalahan'); return j.data; });
+  }
   return new Promise((res, rej) => google.script.run.withSuccessHandler(res).withFailureHandler(rej)[fn](KEY, ...args));
 }
 function toast(msg, err) {
@@ -460,6 +466,7 @@ document.querySelectorAll('[data-aksi]').forEach(b => b.onclick = async () => {
 (async function init() {
   try {
     META = await call('apiAwal');
+    if (META.nama) document.querySelectorAll('.namaPrm').forEach(e => e.textContent = META.nama);
     opsiBulan($('#bulan'), META.bulanIni);
     opsiBulan($('#fBulan'), META.bulanIni);
     $('#fRumah').innerHTML = META.rumah.map(w => `<option value="${esc(w.rumah)}">${esc(w.rumah)} – ${esc(w.nama)}</option>`).join('');

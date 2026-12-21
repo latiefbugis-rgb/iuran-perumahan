@@ -11,6 +11,12 @@ Pencatatan iuran perumahan berbasis **Google Sheets + Google Drive + Google Apps
 - **Gaji & kasbon security** tercatat: kasbon, iuran tunai yang diambil sebagai pengambilan awal gaji (tgl 1–6),
   pelunasan tgl 6, dan **sisa gaji yang belum dibayar**.
 - Pencatatan spreadsheet, arsip foto di Drive, sheet bulanan dan dana awal berjalan **otomatis penuh**.
+- **Laporan kas terbuka untuk semua warga**: sisa dana, siapa yang sudah/belum bayar, pengeluaran, dan **foto bukti**
+  bisa dilihat di aplikasi (nomor WA tidak pernah ditampilkan).
+- Bisa dipasang di layar HP **seperti aplikasi** (ikon sendiri, layar penuh) lewat GitHub Pages: aplikasi **Iuran** untuk warga
+  dan **Bendahara** untuk dashboard.
+
+![Laporan kas untuk warga](tampilan-kas-warga.png)
 
 > Gateway WA (Fonnte) masih didukung sebagai **opsi**. Jika suatu saat ada nomor khusus, isi tokennya dan
 > pengingat/konfirmasi akan terkirim otomatis tanpa perlu diketuk (lihat bagian 6).
@@ -183,6 +189,28 @@ Bukti Iuran - <Nama Perumahan>/
 9. Uji coba: isi formulir dari HP, buka dashboard › Verifikasi, lalu cek sheet bulan ini dan folder Drive.
 
 **Setelah mengubah kode:** Deploy › Manage deployments › ✏️ › Version: *New version*. URL tetap sama.
+
+### 6a. Tampilan aplikasi di HP (GitHub Pages)
+
+Folder `docs/` berisi aplikasi yang sama dalam bentuk aplikasi web yang bisa dipasang di layar HP. Datanya tetap
+disimpan di Google Sheets & Drive lewat Apps Script di atas.
+
+1. Isi `docs/config.js` dengan URL aplikasi web Apps Script (berakhiran `/exec`).
+2. Repository harus **publik** (GitHub gratis hanya menyediakan Pages untuk repository publik). Kode ini tidak berisi
+   kata sandi atau kunci: kunci dashboard tersimpan di Apps Script, bukan di kode.
+3. GitHub › **Settings › Pages** › *Source: Deploy from a branch* › Branch `main`, folder **`/docs`** › Save.
+4. Isi `Pengaturan › URL Aplikasi Warga` dengan alamat Pages, mis. `https://akun.github.io/iuran-perumahan/`.
+   Link di menu, pesan WA dan email otomatis memakai alamat ini.
+5. **🏠 Iuran › Lihat link aplikasi**:
+   - link warga → sematkan di grup; di HP pilih *Tambahkan ke Layar Utama* → ikon **Iuran**;
+   - link dashboard → buka **sekali** di HP bendahara, lalu *Tambahkan ke Layar Utama* → ikon **Bendahara**.
+     Kunci tersimpan di HP itu, dan dihapus dari alamat.
+6. Jika sudah ada foto bukti sebelumnya: **🏠 Iuran › Buka foto bukti lama untuk warga**.
+
+Pengaturan terkait: `Halaman Kas Warga` (YA/TIDAK), `Tampilkan Nama Warga` (default TIDAK, hanya nomor rumah).
+Foto bukti yang terverifikasi dibagikan sebagai *siapa saja yang memiliki link dapat melihat*.
+
+**Setelah mengubah `src/Lapor.html` atau `src/Dashboard.html`:** jalankan `sh pasang/buat.sh` (membuat ulang `pasang/` dan `docs/`).
 
 ---
 

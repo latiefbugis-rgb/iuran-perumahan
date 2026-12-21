@@ -39,6 +39,7 @@ function apiAwal(key) {
   denganKunci_(() => pastikanSheetBulan_(ini));
   const bulan = daftarSheetBulan_();
   return {
+    nama: String(setting_('Nama Perumahan', '')),
     bulanIni: ini,
     pilihanBulan: [geserBulan_(ini, -2), geserBulan_(ini, -1), ini, geserBulan_(ini, 1)]
       .concat(bulan).filter((b, i, a) => a.indexOf(b) === i),
@@ -160,6 +161,7 @@ function apiAksi(key, aksi, bulan) {
   cekKey_(key);
   bulan = bulan || namaBulan_();
   if (aksi === 'sinkron') return 'Sinkron selesai, ' + denganKunci_(() => sinkronWarga_(bulan)) + ' rumah baru ditambahkan.';
+  if (aksi === 'bagikan') return bagikanBuktiLama_() + ' foto bukti sekarang bisa dilihat warga.';
   if (aksi === 'email') return emailKeBendahara_('Tes notifikasi', [{ teks: 'Notifikasi email berfungsi ✅' }])
     ? 'Email tes terkirim ke ' + emailBendahara_() : 'Gagal mengirim email, lihat sheet Log.';
   if (!waAktif_()) throw new Error('Gateway WA tidak aktif. Gunakan tombol "Kirim WA" di setiap pesan.');

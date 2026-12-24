@@ -1,5 +1,5 @@
 // Service worker: aplikasi tetap terbuka cepat; selalu ambil versi terbaru bila online
-const CACHE = 'iuran-202612240625';
+const CACHE = 'iuran-202612240635';
 const ASET = ['./', 'index.html', 'admin.html', 'config.js', 'manifest.json', 'admin.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-admin-192.png', 'icon-admin-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASET)).catch(() => {})); self.skipWaiting(); });

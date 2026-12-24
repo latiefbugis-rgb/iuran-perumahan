@@ -317,6 +317,8 @@ eq('tanggal pengingat terbaca walau diubah Sheets jadi tanggal', run(`[daftarTan
   eq('periode di pesan WA', run(`periodeTeks_({ bulan: 'desember 2026', jumlahBulan: 3 })`), 'desember 2026 s/d februari 2027 (3 bulan)');
   run(`shDimuka_().appendRow(["'A1-10", 'januari 2020', 'desember 2020', 0, '', 'impor', '']); _dimukaCache = null`);
   eq('baris impor manual terbaca', !!run(`dimukaUntuk_('a1-10', 'juni 2020')`), true);
+  run(`shDimuka_().appendRow(['C9', new Date(2021, 0, 1), new Date(2021, 11, 1), 0, '', 'tanggal', '']); _dimukaCache = null`);
+  eq('bulan berupa tanggal tetap terbaca', run(`dimukaUntuk_('C9', 'maret 2021').sampaiTeks`), 'desember 2021');
 }
 
 /* ---------- Keamanan: fungsi internal tidak dapat dipanggil dari halaman ---------- */

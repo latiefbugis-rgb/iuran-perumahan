@@ -271,9 +271,11 @@ function tulisAkumulasi_(sh) {
   const M = APP.M;
   const last = barisTerakhir_(sh, M.C_RUMAH);
   if (last < M.FIRST) return;
-  const f = [];
-  for (let r = M.FIRST; r <= last; r++) f.push(['=IF(G' + r + '="","",SUM(G$' + M.FIRST + ':G' + r + '))']);
-  sh.getRange(M.FIRST, M.C_AKUM, f.length, 1).setFormulas(f);
+  // Ditulis sebagai angka, bukan rumus: rumus dengan koma gagal (#ERROR!) di spreadsheet berbahasa Indonesia
+  const nom = sh.getRange(M.FIRST, M.C_NOM, last - M.FIRST + 1, 1).getValues();
+  let jumlah = 0;
+  const v = nom.map(r => { const n = Number(r[0]) || 0; jumlah += n; return [n ? jumlah : '']; });
+  sh.getRange(M.FIRST, M.C_AKUM, v.length, 1).setValues(v);
 }
 
 /** Urutkan ulang tabel pemasukan berdasarkan blok/no rumah (urutan alami) */

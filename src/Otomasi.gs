@@ -35,7 +35,7 @@ function jalankanHarian_() {
   };
 
   coba('Sheet bulan', () => denganKunci_(() => sinkronWarga_(bulan)));
-  const tglPengingat = String(setting_('Tanggal Pengingat', '1,3,5')).split(/[,\s]+/).map(Number).filter(n => n >= 1 && n <= 28);
+  const tglPengingat = daftarTanggal_(setting_('Tanggal Pengingat', '1,3,5'));
 
   if (hari === 1) {
     const lalu = geserBulan_(bulan, -1);
@@ -136,4 +136,10 @@ function kirimLaporan_(bulan) {
   const g = String(setting_('ID Grup Warga', '')).trim();
   if (g && yes_(setting_('Kirim Laporan ke Grup Warga', 'YA'))) kirimWA_(g, t);
   return t;
+}
+
+/** "1,3,5" -> [1,3,5]. Sheets kadang mengubah "1,3,5" menjadi tanggal 1/3/2005: tetap dibaca 1,3,5. */
+function daftarTanggal_(v) {
+  if (v instanceof Date) v = [v.getDate(), v.getMonth() + 1, v.getFullYear() % 100].join(',');
+  return String(v).split(/[,;\s]+/).map(Number).filter(n => n >= 1 && n <= 28);
 }

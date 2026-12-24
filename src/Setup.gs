@@ -72,7 +72,7 @@ function buatSheet_(ss, nama, header, rows, kolomTeks, lebar) {
   (kolomTeks || []).forEach(c => sh.getRange(2, c, 2000, 1).setNumberFormat('@'));
   sh.getRange(1, 1, 1, header.length).setValues([header])
     .setFontWeight('bold').setBackground('#1a73e8').setFontColor('#ffffff');
-  if (rows && rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows.map(r => r.map(String)));
+  if (rows && rows.length) sh.getRange(2, 1, rows.length, header.length).setValues(rows.map(r => r.map(x => /^\d+(,\d+)+$/.test(String(x)) ? "'" + x : String(x))));
   sh.setFrozenRows(1);
   (lebar || []).forEach((w, i) => sh.setColumnWidth(i + 1, w));
   return sh;
@@ -90,7 +90,8 @@ function lengkapiHeader_(sh, header) {
 function lengkapiPengaturan_(ss) {
   const sh = ss.getSheetByName(APP.SH.PENGATURAN);
   const ada = sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, 1).getValues().map(r => String(r[0]).trim()) : [];
-  SETTING_DEFAULTS.filter(d => ada.indexOf(d[0]) < 0).forEach(d => sh.appendRow(d));
+  // nilai seperti "1,3,5" disimpan sebagai teks agar tidak diubah Sheets menjadi tanggal
+  SETTING_DEFAULTS.filter(d => ada.indexOf(d[0]) < 0).forEach(d => sh.appendRow(d.map(x => typeof x === 'string' && /^[\d,\s]+$/.test(x) ? "'" + x : x)));
   _settingCache = null;
 }
 

@@ -296,6 +296,8 @@ run(`getSS_().getSheetByName(APP.SH.PENGATURAN).appendRow(['URL Aplikasi Warga',
 eq('link formulir & dashboard memakai aplikasi GitHub Pages', run('[urlFormulir_(), urlDashboard_()]'), ['https://akun.github.io/iuran-perumahan/', 'https://akun.github.io/iuran-perumahan/admin.html#key=adm']);
 eq('menu buka foto bukti lama', run('bagikanBuktiLama_()') >= 0, true);
 
+eq('tanggal pengingat terbaca walau diubah Sheets jadi tanggal', run(`[daftarTanggal_('1,3,5'), daftarTanggal_(new Date(2005, 2, 1)), daftarTanggal_(5)]`), [[1, 3, 5], [1, 3, 5], [5]]);
+
 /* ---------- Keamanan: fungsi internal tidak dapat dipanggil dari halaman ---------- */
 const publik = Object.keys(ctx).length ? run(`Object.getOwnPropertyNames(this).filter(n => typeof this[n] === 'function' && /^[a-z]/.test(n) && !n.endsWith('_') && !Object.prototype.hasOwnProperty.call(globalThis, n))`) : [];
 eq('fungsi publik hanya entri & API', publik.filter(n => !/^(api|doGet|doPost|onOpen|jalankanHarian|setupAwal|tampilkanLink|isiTokenFonnte|menu)/.test(n)), []);

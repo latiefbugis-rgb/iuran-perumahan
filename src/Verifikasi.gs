@@ -9,7 +9,7 @@
 
 const KOL_ANTRIAN = ['ID', 'Waktu', 'Jenis', 'Metode', 'No Rumah', 'Nominal', 'Bulan', 'Keterangan',
   'WA Pengirim', 'Nama Pengirim', 'Chat Asal', 'File ID', 'Link Bukti', 'Status',
-  'Diproses Oleh', 'Waktu Proses', 'Catatan', 'Pemegang Tunai', 'Tunai'];
+  'Diproses Oleh', 'Waktu Proses', 'Catatan', 'Pemegang Tunai', 'Tunai', 'Jumlah Bulan'];
 
 function shAntrian_() { return getSS_().getSheetByName(APP.SH.ANTRIAN); }
 
@@ -37,6 +37,7 @@ function tambahAntrian_(o) {
     o.id, o.waktu || new Date(), o.jenis, o.metode || '', txt_(o.rumah || ''), Number(o.nominal) || 0,
     o.bulan, o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
     o.fileId || '', o.link || '', o.status || APP.STATUS.MENUNGGU, '', '', '', o.pemegang || '', o.tunai || '',
+    Number(o.jumlahBulan) > 1 ? Number(o.jumlahBulan) : '',
   ]);
 }
 
@@ -48,6 +49,7 @@ function objAntrian_(r, row) {
     fileId: String(r[11]), link: String(r[12]), status: String(r[13]),
     oleh: String(r[14]), waktuProses: r[15], catatan: String(r[16]),
     pemegang: String(r[17] || ''), tunai: String(r[18] || ''), // pemegang uang tunai (security) & TAHAN/SERAH
+    jumlahBulan: Math.max(1, Number(r[19]) || 1), // > 1 = bayar beberapa bulan sekaligus
   };
 }
 
@@ -71,10 +73,10 @@ function daftarMenunggu_() {
 }
 
 function simpanAntrian_(a) {
-  shAntrian_().getRange(a.row, 4, 1, 16).setValues([[
+  shAntrian_().getRange(a.row, 4, 1, 17).setValues([[
     a.metode, txt_(a.rumah), a.nominal, a.bulan, a.ket, txt_(a.pengirim), a.namaPengirim,
     txt_(a.chatId), a.fileId, a.link, a.status, a.oleh, a.waktuProses || '', a.catatan || '',
-    a.pemegang || '', a.tunai || '',
+    a.pemegang || '', a.tunai || '', a.jumlahBulan > 1 ? a.jumlahBulan : '',
   ]]);
 }
 
@@ -97,6 +99,7 @@ function verifikasi_(id, ubah, oleh) {
   if (ubah.nominal) a.nominal = Number(ubah.nominal);
   if (ubah.pemegang !== undefined) a.pemegang = String(ubah.pemegang).trim();
   if (ubah.tunai) a.tunai = String(ubah.tunai).toUpperCase();
+  if (ubah.jumlahBulan) a.jumlahBulan = Math.min(24, Math.max(1, Math.round(Number(ubah.jumlahBulan)) || 1));
   a.bulan = a.bulan.toLowerCase();
   if (!parseBulan_(a.bulan)) throw new Error('Bulan tidak valid: "' + a.bulan + '" (contoh: desember 2026)');
   if (!(a.nominal > 0)) throw new Error('Nominal belum diisi.');
@@ -117,6 +120,7 @@ function verifikasi_(id, ubah, oleh) {
     const hasil = catatPemasukan_(a.bulan, { rumah: w.rumah, nama: w.nama, tanggal: tgl, nominal: a.nominal, metode: a.metode, link: a.link });
     pesan = '✅ ' + a.id + ' terverifikasi: ' + w.rumah + ' (' + w.nama + ') ' + rupiah_(a.nominal) +
       ' ' + a.metode + ' → ' + a.bulan + (hasil.total !== a.nominal ? ' (total bulan ini ' + rupiah_(hasil.total) + ')' : '');
+    if (a.jumlahBulan > 1) pesan += '\n📅 Lunas di muka sampai ' + catatDimuka_(w.rumah, a.bulan, a.jumlahBulan, a.nominal, tgl, a.id);
     if (a.tunai === 'TAHAN') {
       a.oleh = oleh || 'Bendahara';
       const periode = catatTahanTunai_(a.pemegang, a, tgl);

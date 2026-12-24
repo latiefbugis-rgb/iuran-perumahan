@@ -91,7 +91,7 @@ function apiAntrian(key) {
     id: a.id, waktu: fmtTgl_(a.waktu, 'dd/MM/yyyy HH:mm'), jenis: a.jenis, metode: a.metode,
     rumah: a.rumah, nominal: a.nominal, bulan: a.bulan, ket: a.ket, pengirim: a.pengirim,
     namaPengirim: a.namaPengirim, link: a.link, gambar: gambarDataUrl_(a.fileId),
-    pemegang: a.pemegang, tunai: a.tunai || (a.metode === 'CASH' ? defaultTunai_(a.pemegang, a.waktu instanceof Date ? a.waktu : new Date()) : ''),
+    jumlahBulan: a.jumlahBulan, pemegang: a.pemegang, tunai: a.tunai || (a.metode === 'CASH' ? defaultTunai_(a.pemegang, a.waktu instanceof Date ? a.waktu : new Date()) : ''),
   }));
 }
 
@@ -148,7 +148,7 @@ function apiInputManual(key, f) {
       namaPengirim: 'Input manual bendahara', fileId: fileId, link: link,
     });
     try {
-      return verifikasi_(id, { tanggal: f.tanggal }, 'Bendahara (input manual)');
+      return verifikasi_(id, { tanggal: f.tanggal, jumlahBulan: jenis === 'MASUK' ? f.jumlahBulan : '' }, 'Bendahara (input manual)');
     } catch (e) {
       throw new Error(e.message + ' (tersimpan di antrian sebagai ' + id + ')');
     }

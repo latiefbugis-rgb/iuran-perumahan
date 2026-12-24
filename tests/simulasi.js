@@ -57,7 +57,7 @@ const ctx = {
   },
   UrlFetchApp: { fetch(url, o) { if (url.includes('fonnte.com/send')) { sent.push(o.payload); return { getResponseCode: () => 200, getContentText: () => '{"status":true}' }; } return { getResponseCode: () => 200, getBlob: () => { let n = 'x.jpg'; return { setName(x) { n = x; return this; }, getName: () => n, getContentType: () => 'image/jpeg' }; } }; } },
   DriveApp: { getFolderById: () => root, createFolder: () => root, getFileById: id => files[id], Access: {}, Permission: {} },
-  CacheService: (() => { const c = {}; const o = { get: k => c[k], put: (k, v) => { c[k] = v; } }; return { getScriptCache: () => o }; })(),
+  CacheService: (() => { const c = {}; const o = { get: k => c[k], put: (k, v) => { c[k] = v; }, remove: k => { delete c[k]; } }; return { getScriptCache: () => o }; })(),
   MailApp: { sendEmail: o => emails.push(o) },
   Session: { getEffectiveUser: () => ({ getEmail: () => 'bendahara@contoh.id' }) },
   ScriptApp: { getService: () => ({ getUrl: () => 'https://script.google.com/macros/s/APP/exec' }) },
@@ -297,6 +297,27 @@ eq('link formulir & dashboard memakai aplikasi GitHub Pages', run('[urlFormulir_
 eq('menu buka foto bukti lama', run('bagikanBuktiLama_()') >= 0, true);
 
 eq('tanggal pengingat terbaca walau diubah Sheets jadi tanggal', run(`[daftarTanggal_('1,3,5'), daftarTanggal_(new Date(2005, 2, 1)), daftarTanggal_(5)]`), [[1, 3, 5], [1, 3, 5], [5]]);
+
+/* ---------- Bayar di muka (beberapa bulan sekaligus) ---------- */
+{
+  const b0 = 'mei 2027', b1 = 'juni 2027', b2 = 'juli 2027', b3 = 'agustus 2027';
+  const h = run(`apiInputManual('adm', ${JSON.stringify({ jenis: 'MASUK', rumah: 'B2-01', nominal: 600000, metode: 'TRANSFER', bulan: b0, jumlahBulan: 3 })})`);
+  eq('bayar 3 bulan: pesan lunas di muka', h.pesan.includes('Lunas di muka sampai ' + b2), true);
+  eq('bayar 3 bulan: uang masuk di bulan bayar saja', run(`ringkasanBulan_('${b0}').sudah.some(x => x.rumah === 'B2-01' && x.nominal >= 600000)`), true);
+  run(`denganKunci_(() => pastikanSheetBulan_('${b1}'))`);
+  run(`denganKunci_(() => pastikanSheetBulan_('${b3}'))`);
+  const r1 = run(`ringkasanBulan_('${b1}')`);
+  eq('bulan berikutnya: lunas di muka, bukan belum bayar', [r1.dimuka.map(x => x.rumah), r1.belum.some(x => x.rumah === 'B2-01'), r1.dimuka[0].sampai], [['B2-01'], false, b2]);
+  eq('lewat masa di muka: kembali belum bayar', run(`ringkasanBulan_('${b3}').belum.some(x => x.rumah === 'B2-01')`), true);
+  run(`CacheService.getScriptCache().put('kas_${b1.replace(' ', '_')}', ''); _settingCache = null`);
+  run(`getSS_().getSheetByName(APP.SH.PENGATURAN).appendRow(['Halaman Kas Warga','YA','']); _settingCache = null`);
+  const kas1 = run(`apiKasPublik('${b1}')`);
+  eq('kas warga: tanda lunas di muka', (kas1.rumah || []).find(x => x.rumah === 'B2-01').dimuka, b2);
+  eq('pengingat tidak dikirim ke rumah lunas di muka', run(`apiPesan('adm', '${b1}').pengingat.some(x => x.rumah === 'B2-01')`), false);
+  eq('periode di pesan WA', run(`periodeTeks_({ bulan: 'desember 2026', jumlahBulan: 3 })`), 'desember 2026 s/d februari 2027 (3 bulan)');
+  run(`shDimuka_().appendRow(["'A1-10", 'januari 2020', 'desember 2020', 0, '', 'impor', '']); _dimukaCache = null`);
+  eq('baris impor manual terbaca', !!run(`dimukaUntuk_('a1-10', 'juni 2020')`), true);
+}
 
 /* ---------- Keamanan: fungsi internal tidak dapat dipanggil dari halaman ---------- */
 const publik = Object.keys(ctx).length ? run(`Object.getOwnPropertyNames(this).filter(n => typeof this[n] === 'function' && /^[a-z]/.test(n) && !n.endsWith('_') && !Object.prototype.hasOwnProperty.call(globalThis, n))`) : [];

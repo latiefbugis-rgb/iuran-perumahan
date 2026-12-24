@@ -249,13 +249,14 @@ function ringkasanBulan_(nama) {
   const top = sh.getRange('B3:B6').getValues().map(r => Number(r[0]) || 0);
   const last = barisTerakhir_(sh, M.C_RUMAH);
   const rows = last >= M.FIRST ? sh.getRange(M.FIRST, 1, last - M.FIRST + 1, 8).getValues() : [];
-  const sudah = [], belum = [];
+  const sudah = [], belum = [], dimuka = [];
   rows.forEach(r => {
     const o = {
       nama: String(r[1]), rumah: String(r[2]), wa: normWA_(r[3]), pj: String(r[4]),
       tgl: fmtTgl_(r[5]), nominal: Number(r[6]) || 0, metode: String(r[7]),
     };
-    (o.nominal > 0 ? sudah : belum).push(o);
+    if (o.nominal > 0) sudah.push(o);
+    else { const d = dimukaUntuk_(o.rumah, nama); if (d) { o.sampai = d.sampaiTeks; dimuka.push(o); } else belum.push(o); }
   });
   const lastE = barisTerakhir_(sh, M.E_KET);
   const keluar = lastE >= M.FIRST
@@ -264,7 +265,7 @@ function ringkasanBulan_(nama) {
     : [];
   return {
     bulan: nama, danaAwal: top[0], pemasukan: top[1], pengeluaran: top[2], sisa: top[3],
-    jumlahRumah: rows.length, sudah: sudah, belum: belum, keluar: keluar,
+    jumlahRumah: rows.length, sudah: sudah, belum: belum, dimuka: dimuka, keluar: keluar,
     url: getSS_().getUrl() + '#gid=' + sh.getSheetId(),
   };
 }
@@ -279,7 +280,8 @@ function teksRingkasan_(r) {
   const nama = setting_('Nama Perumahan', '');
   let t = '📊 *Laporan Kas ' + nama + '*\n*' + r.bulan.toUpperCase() + '*\n\n' +
     'Dana awal      : ' + rupiah_(r.danaAwal) + '\n' +
-    'Pemasukan      : ' + rupiah_(r.pemasukan) + ' (' + r.sudah.length + '/' + r.jumlahRumah + ' rumah)\n' +
+    'Pemasukan      : ' + rupiah_(r.pemasukan) + ' (' + r.sudah.length + '/' + r.jumlahRumah + ' rumah' +
+      (r.dimuka.length ? ', ' + r.dimuka.length + ' lunas di muka' : '') + ')\n' +
     'Pengeluaran    : ' + rupiah_(r.pengeluaran) + '\n';
   // Gabungkan baris sejenis, mis. semua "Gaji security Pak Budi (...)" menjadi satu baris
   const grup = {};

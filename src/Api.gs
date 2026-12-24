@@ -92,10 +92,13 @@ function apiKasPublik(bulan) {
       v.forEach((r, i) => {
         if (!String(r[M.C_RUMAH - 1]).trim()) return;
         const links = linksDari_(rt[i][0]);
+        const nom = Number(r[M.C_NOM - 1]) || 0;
+        const dm = nom > 0 ? null : dimukaUntuk_(r[M.C_RUMAH - 1], bulan);
         hasil.rumah.push({
           rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '',
           tgl: fmtTgl_(r[M.C_TGL - 1]), nominal: Number(r[M.C_NOM - 1]) || 0,
           metode: String(r[M.C_METODE - 1]), bukti: links.map(idDrive_).filter(Boolean),
+          dimuka: dm ? dm.sampaiTeks : '',
         });
       });
     }

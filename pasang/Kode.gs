@@ -99,10 +99,13 @@ function apiKasPublik(bulan) {
       v.forEach((r, i) => {
         if (!String(r[M.C_RUMAH - 1]).trim()) return;
         const links = linksDari_(rt[i][0]);
+        const nom = Number(r[M.C_NOM - 1]) || 0;
+        const dm = nom > 0 ? null : dimukaUntuk_(r[M.C_RUMAH - 1], bulan);
         hasil.rumah.push({
           rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '',
           tgl: fmtTgl_(r[M.C_TGL - 1]), nominal: Number(r[M.C_NOM - 1]) || 0,
           metode: String(r[M.C_METODE - 1]), bukti: links.map(idDrive_).filter(Boolean),
+          dimuka: dm ? dm.sampaiTeks : '',
         });
       });
     }
@@ -397,13 +400,14 @@ function ringkasanBulan_(nama) {
   const top = sh.getRange('B3:B6').getValues().map(r => Number(r[0]) || 0);
   const last = barisTerakhir_(sh, M.C_RUMAH);
   const rows = last >= M.FIRST ? sh.getRange(M.FIRST, 1, last - M.FIRST + 1, 8).getValues() : [];
-  const sudah = [], belum = [];
+  const sudah = [], belum = [], dimuka = [];
   rows.forEach(r => {
     const o = {
       nama: String(r[1]), rumah: String(r[2]), wa: normWA_(r[3]), pj: String(r[4]),
       tgl: fmtTgl_(r[5]), nominal: Number(r[6]) || 0, metode: String(r[7]),
     };
-    (o.nominal > 0 ? sudah : belum).push(o);
+    if (o.nominal > 0) sudah.push(o);
+    else { const d = dimukaUntuk_(o.rumah, nama); if (d) { o.sampai = d.sampaiTeks; dimuka.push(o); } else belum.push(o); }
   });
   const lastE = barisTerakhir_(sh, M.E_KET);
   const keluar = lastE >= M.FIRST
@@ -412,7 +416,7 @@ function ringkasanBulan_(nama) {
     : [];
   return {
     bulan: nama, danaAwal: top[0], pemasukan: top[1], pengeluaran: top[2], sisa: top[3],
-    jumlahRumah: rows.length, sudah: sudah, belum: belum, keluar: keluar,
+    jumlahRumah: rows.length, sudah: sudah, belum: belum, dimuka: dimuka, keluar: keluar,
     url: getSS_().getUrl() + '#gid=' + sh.getSheetId(),
   };
 }
@@ -427,7 +431,8 @@ function teksRingkasan_(r) {
   const nama = setting_('Nama Perumahan', '');
   let t = '📊 *Laporan Kas ' + nama + '*\n*' + r.bulan.toUpperCase() + '*\n\n' +
     'Dana awal      : ' + rupiah_(r.danaAwal) + '\n' +
-    'Pemasukan      : ' + rupiah_(r.pemasukan) + ' (' + r.sudah.length + '/' + r.jumlahRumah + ' rumah)\n' +
+    'Pemasukan      : ' + rupiah_(r.pemasukan) + ' (' + r.sudah.length + '/' + r.jumlahRumah + ' rumah' +
+      (r.dimuka.length ? ', ' + r.dimuka.length + ' lunas di muka' : '') + ')\n' +
     'Pengeluaran    : ' + rupiah_(r.pengeluaran) + '\n';
   // Gabungkan baris sejenis, mis. semua "Gaji security Pak Budi (...)" menjadi satu baris
   const grup = {};
@@ -455,6 +460,7 @@ const APP = {
     ANTRIAN: 'Antrian Verifikasi',
     LOG: 'Log',
     GAJI: 'Gaji Security',
+    DIMUKA: 'Bayar di Muka',
   },
   BULAN: ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli',
           'agustus', 'september', 'oktober', 'november', 'desember'],
@@ -772,7 +778,7 @@ function apiAntrian(key) {
     id: a.id, waktu: fmtTgl_(a.waktu, 'dd/MM/yyyy HH:mm'), jenis: a.jenis, metode: a.metode,
     rumah: a.rumah, nominal: a.nominal, bulan: a.bulan, ket: a.ket, pengirim: a.pengirim,
     namaPengirim: a.namaPengirim, link: a.link, gambar: gambarDataUrl_(a.fileId),
-    pemegang: a.pemegang, tunai: a.tunai || (a.metode === 'CASH' ? defaultTunai_(a.pemegang, a.waktu instanceof Date ? a.waktu : new Date()) : ''),
+    jumlahBulan: a.jumlahBulan, pemegang: a.pemegang, tunai: a.tunai || (a.metode === 'CASH' ? defaultTunai_(a.pemegang, a.waktu instanceof Date ? a.waktu : new Date()) : ''),
   }));
 }
 
@@ -829,7 +835,7 @@ function apiInputManual(key, f) {
       namaPengirim: 'Input manual bendahara', fileId: fileId, link: link,
     });
     try {
-      return verifikasi_(id, { tanggal: f.tanggal }, 'Bendahara (input manual)');
+      return verifikasi_(id, { tanggal: f.tanggal, jumlahBulan: jenis === 'MASUK' ? f.jumlahBulan : '' }, 'Bendahara (input manual)');
     } catch (e) {
       throw new Error(e.message + ' (tersimpan di antrian sebagai ' + id + ')');
     }
@@ -852,6 +858,66 @@ function apiAksi(key, aksi, bulan) {
     case 'tugas': kirimTugasSecurity_(bulan); return 'Daftar tagihan dikirim ke security.';
     default: throw new Error('Aksi tidak dikenal: ' + aksi);
   }
+}
+
+/* ======================= Dimuka.gs ======================= */
+/**
+ * ============================================================
+ *  BAYAR DI MUKA (beberapa bulan sekaligus)
+ *  Sheet "Bayar di Muka": satu baris per periode yang sudah lunas
+ *  tanpa pembayaran di bulan itu sendiri. Uangnya tercatat di bulan
+ *  saat dibayar; bulan-bulan berikutnya tampil "Lunas (di muka)".
+ *  Contoh: A1 bayar Rp720.000 di Januari untuk 12 bulan ->
+ *          baris: A1 | februari 2026 | desember 2026
+ * ============================================================
+ */
+
+const KOL_DIMUKA = ['No Rumah', 'Dari Bulan', 'Sampai Bulan', 'Nominal', 'Tanggal Bayar', 'Catatan', 'Ref'];
+let _dimukaCache = null;
+
+function shDimuka_() {
+  const ss = getSS_();
+  let sh = ss.getSheetByName(APP.SH.DIMUKA);
+  if (!sh) {
+    sh = ss.insertSheet(APP.SH.DIMUKA);
+    sh.getRange(1, 1, 1, KOL_DIMUKA.length).setValues([KOL_DIMUKA])
+      .setFontWeight('bold').setBackground('#1a73e8').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.getRange(2, 1, 1000, 3).setNumberFormat('@');
+  }
+  return sh;
+}
+
+const idxBulan_ = b => { const p = parseBulan_(String(b || '').toLowerCase().trim()); return p ? p.y * 12 + p.m : null; };
+
+function daftarDimuka_() {
+  if (_dimukaCache) return _dimukaCache;
+  const sh = getSS_().getSheetByName(APP.SH.DIMUKA);
+  if (!sh || sh.getLastRow() < 2) return (_dimukaCache = []);
+  _dimukaCache = sh.getRange(2, 1, sh.getLastRow() - 1, KOL_DIMUKA.length).getValues()
+    .filter(r => String(r[0]).trim() && idxBulan_(r[1]) !== null && idxBulan_(r[2]) !== null)
+    .map(r => ({ rumah: String(r[0]).trim(), key: rumahKey_(r[0]), dari: idxBulan_(r[1]), sampai: idxBulan_(r[2]),
+      sampaiTeks: String(r[2]).toLowerCase().trim(), nominal: Number(r[3]) || 0, ket: String(r[5] || '') }));
+  return _dimukaCache;
+}
+
+/** Periode bayar di muka yang mencakup rumah & bulan ini, atau null */
+function dimukaUntuk_(rumah, bulan) {
+  const k = rumahKey_(rumah), i = idxBulan_(bulan);
+  if (i === null) return null;
+  return daftarDimuka_().find(d => d.key === k && d.dari <= i && i <= d.sampai) || null;
+}
+
+/** Catat bulan-bulan sesudah `bulan` sebagai lunas di muka (jumlahBulan termasuk bulan itu sendiri) */
+function catatDimuka_(rumah, bulan, jumlahBulan, nominal, tanggal, ref) {
+  const n = Math.round(Number(jumlahBulan) || 1);
+  if (n < 2) return '';
+  const dari = geserBulan_(bulan, 1), sampai = geserBulan_(bulan, n - 1);
+  shDimuka_().appendRow([txt_(rumah), dari, sampai, Number(nominal) || 0, tanggal || new Date(),
+    'Dibayar ' + n + ' bulan sekaligus (' + bulan + ' s/d ' + sampai + ')', ref || '']);
+  _dimukaCache = null;
+  CacheService.getScriptCache().remove('kas_' + bulan.replace(/\s+/g, '_'));
+  return sampai;
 }
 
 /* ======================= Drive.gs ======================= */
@@ -1260,6 +1326,7 @@ function apiLapor(f) {
   const nominal = Math.round(Number(f.nominal));
   if (!(nominal >= 1000 && nominal <= 100000000)) throw new Error('Nominal tidak valid.');
   const bulan = String(f.bulan || '').toLowerCase();
+  const jumlahBulan = Math.min(12, Math.max(1, Math.round(Number(f.jumlahBulan)) || 1));
   const b = parseBulan_(bulan), now = parseBulan_(namaBulan_());
   if (!b || Math.abs((b.y * 12 + b.m) - (now.y * 12 + now.m)) > 12) throw new Error('Bulan iuran tidak valid.');
   const wa = f.wa ? normWA_(f.wa) : '';
@@ -1290,18 +1357,18 @@ function apiLapor(f) {
     tambahAntrian_({
       id: id, jenis: 'MASUK', metode: metode, rumah: w.rumah, nominal: nominal, bulan: bulan,
       ket: catatan, pengirim: wa, namaPengirim: namaPelapor, chatId: '',
-      fileId: file.getId(), link: file.getUrl(), pemegang: pemegang, tunai: tunai,
+      fileId: file.getId(), link: file.getUrl(), pemegang: pemegang, tunai: tunai, jumlahBulan: jumlahBulan,
     });
 
     if (yes_(setting_('Notifikasi Bendahara Instan', 'YA'))) {
       const teks = '🔔 Laporan baru *' + id + '*\n' + w.rumah + ' – ' + w.nama + '\n' +
-        rupiah_(nominal) + ' via ' + metode + ' (' + bulan + ')\nDilaporkan: ' + namaPelapor +
+        rupiah_(nominal) + ' via ' + metode + ' (' + bulan + (jumlahBulan > 1 ? ' + ' + (jumlahBulan - 1) + ' bulan berikutnya' : '') + ')\nDilaporkan: ' + namaPelapor +
         (wa ? ' (' + wa + ')' : '') + (catatan ? '\nCatatan: ' + catatan : '') +
         '\nBukti: ' + file.getUrl() + '\n\nCek mutasi rekening/kas, lalu verifikasi di dashboard.';
       emailKeBendahara_('Laporan baru ' + id + ' – ' + w.rumah + ' ' + rupiah_(nominal), [{ teks: teks }]);
       if (waAktif_()) kirimKeBendahara_(teks + '\nAtau balas: *OK ' + id + '* / *TOLAK ' + id + ' <alasan>*');
     }
-    const hasil = { id: id, rumah: w.rumah, nominal: nominal, bulan: bulan, metode: metode, pelapor: pelapor, pemegang: pemegang, tunai: tunai };
+    const hasil = { id: id, rumah: w.rumah, nominal: nominal, bulan: bulan, jumlahBulan: jumlahBulan, metode: metode, pelapor: pelapor, pemegang: pemegang, tunai: tunai };
     return Object.assign(hasil, tombolLaporWA_(hasil, w, namaPelapor));
   });
 }
@@ -1313,11 +1380,12 @@ function apiCekStatus(rumah) {
   const bulan = namaBulan_();
   const r = denganKunci_(() => ringkasanPasti_(bulan));
   const s = r.sudah.find(x => rumahKey_(x.rumah) === w.key);
+  const dm = s ? null : dimukaUntuk_(w.rumah, bulan);
   const menunggu = daftarMenunggu_().filter(a => a.jenis === 'MASUK' && rumahKey_(a.rumah) === w.key)
     .map(a => ({ id: a.id, nominal: a.nominal, bulan: a.bulan, metode: a.metode, waktu: fmtTgl_(a.waktu, 'dd/MM/yyyy HH:mm') }));
   return {
     rumah: w.rumah, bulan: bulan, iuran: w.nominal,
-    sudah: !!s, nominal: s ? s.nominal : 0, tgl: s ? s.tgl : '', metode: s ? s.metode : '',
+    sudah: !!s || !!dm, dimuka: dm ? dm.sampaiTeks : '', nominal: s ? s.nominal : 0, tgl: s ? s.tgl : '', metode: s ? s.metode : '',
     menunggu: menunggu,
   };
 }
@@ -1331,13 +1399,13 @@ function tombolLaporWA_(h, w, namaPelapor) {
   let teks;
   if (h.pelapor === 'SECURITY') {
     teks = '💵 *Laporan iuran tunai*\n' +
-      'Rumah: ' + w.rumah + '\nBulan: ' + h.bulan + '\nNominal: ' + rupiah_(h.nominal) + '\n' +
+      'Rumah: ' + w.rumah + '\nBulan: ' + periodeTeks_(h) + '\nNominal: ' + rupiah_(h.nominal) + '\n' +
       'Diterima: ' + namaPelapor + '\n' +
       'Status uang: ' + (h.tunai === 'TAHAN' ? 'ditahan sebagai pengambilan awal gaji' : 'akan diserahkan ke bendahara') + '\n' +
       'No. laporan: *' + h.id + '*';
   } else {
     teks = 'Selamat ' + salam_() + ', Bapak/Ibu Bendahara 🙏\n' +
-      'Saya warga rumah *' + w.rumah + '* telah membayar iuran *' + h.bulan + '* sebesar *' + rupiah_(h.nominal) +
+      'Saya warga rumah *' + w.rumah + '* telah membayar iuran *' + periodeTeks_(h) + '* sebesar *' + rupiah_(h.nominal) +
       '* via ' + metode + (h.pemegang ? ' (diserahkan ke ' + h.pemegang + ')' : '') + '.\n' +
       'Bukti sudah saya unggah di formulir, no. laporan *' + h.id + '*.\nTerima kasih.';
   }
@@ -1352,6 +1420,11 @@ function tombolLaporWA_(h, w, namaPelapor) {
 function salam_() {
   const j = Number(fmtTgl_(new Date(), 'HH'));
   return j < 11 ? 'pagi' : j < 15 ? 'siang' : j < 18 ? 'sore' : 'malam';
+}
+
+/** "desember 2026" atau "desember 2026 s/d februari 2027 (3 bulan)" */
+function periodeTeks_(h) {
+  return h.jumlahBulan > 1 ? h.bulan + ' s/d ' + geserBulan_(h.bulan, h.jumlahBulan - 1) + ' (' + h.jumlahBulan + ' bulan)' : h.bulan;
 }
 
 /* ======================= Otomasi.gs ======================= */
@@ -1684,6 +1757,7 @@ function setupAwal() {
   buatSheet_(ss, APP.SH.ANTRIAN, KOL_ANTRIAN, [], [5, 9, 11], []);
   lengkapiHeader_(ss.getSheetByName(APP.SH.ANTRIAN), KOL_ANTRIAN);
   shGaji_();
+  shDimuka_();
   buatSheet_(ss, APP.SH.LOG, ['Waktu', 'Level', 'Pesan', 'Detail'], [], [], [150, 70, 300, 500]);
 
   ['Sheet1', 'Sheet 1', 'Lembar1', 'Lembar 1'].forEach(n => {
@@ -1823,7 +1897,7 @@ function menuTesWA() {
 
 const KOL_ANTRIAN = ['ID', 'Waktu', 'Jenis', 'Metode', 'No Rumah', 'Nominal', 'Bulan', 'Keterangan',
   'WA Pengirim', 'Nama Pengirim', 'Chat Asal', 'File ID', 'Link Bukti', 'Status',
-  'Diproses Oleh', 'Waktu Proses', 'Catatan', 'Pemegang Tunai', 'Tunai'];
+  'Diproses Oleh', 'Waktu Proses', 'Catatan', 'Pemegang Tunai', 'Tunai', 'Jumlah Bulan'];
 
 function shAntrian_() { return getSS_().getSheetByName(APP.SH.ANTRIAN); }
 
@@ -1851,6 +1925,7 @@ function tambahAntrian_(o) {
     o.id, o.waktu || new Date(), o.jenis, o.metode || '', txt_(o.rumah || ''), Number(o.nominal) || 0,
     o.bulan, o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
     o.fileId || '', o.link || '', o.status || APP.STATUS.MENUNGGU, '', '', '', o.pemegang || '', o.tunai || '',
+    Number(o.jumlahBulan) > 1 ? Number(o.jumlahBulan) : '',
   ]);
 }
 
@@ -1862,6 +1937,7 @@ function objAntrian_(r, row) {
     fileId: String(r[11]), link: String(r[12]), status: String(r[13]),
     oleh: String(r[14]), waktuProses: r[15], catatan: String(r[16]),
     pemegang: String(r[17] || ''), tunai: String(r[18] || ''), // pemegang uang tunai (security) & TAHAN/SERAH
+    jumlahBulan: Math.max(1, Number(r[19]) || 1), // > 1 = bayar beberapa bulan sekaligus
   };
 }
 
@@ -1885,10 +1961,10 @@ function daftarMenunggu_() {
 }
 
 function simpanAntrian_(a) {
-  shAntrian_().getRange(a.row, 4, 1, 16).setValues([[
+  shAntrian_().getRange(a.row, 4, 1, 17).setValues([[
     a.metode, txt_(a.rumah), a.nominal, a.bulan, a.ket, txt_(a.pengirim), a.namaPengirim,
     txt_(a.chatId), a.fileId, a.link, a.status, a.oleh, a.waktuProses || '', a.catatan || '',
-    a.pemegang || '', a.tunai || '',
+    a.pemegang || '', a.tunai || '', a.jumlahBulan > 1 ? a.jumlahBulan : '',
   ]]);
 }
 
@@ -1911,6 +1987,7 @@ function verifikasi_(id, ubah, oleh) {
   if (ubah.nominal) a.nominal = Number(ubah.nominal);
   if (ubah.pemegang !== undefined) a.pemegang = String(ubah.pemegang).trim();
   if (ubah.tunai) a.tunai = String(ubah.tunai).toUpperCase();
+  if (ubah.jumlahBulan) a.jumlahBulan = Math.min(24, Math.max(1, Math.round(Number(ubah.jumlahBulan)) || 1));
   a.bulan = a.bulan.toLowerCase();
   if (!parseBulan_(a.bulan)) throw new Error('Bulan tidak valid: "' + a.bulan + '" (contoh: desember 2026)');
   if (!(a.nominal > 0)) throw new Error('Nominal belum diisi.');
@@ -1931,6 +2008,7 @@ function verifikasi_(id, ubah, oleh) {
     const hasil = catatPemasukan_(a.bulan, { rumah: w.rumah, nama: w.nama, tanggal: tgl, nominal: a.nominal, metode: a.metode, link: a.link });
     pesan = '✅ ' + a.id + ' terverifikasi: ' + w.rumah + ' (' + w.nama + ') ' + rupiah_(a.nominal) +
       ' ' + a.metode + ' → ' + a.bulan + (hasil.total !== a.nominal ? ' (total bulan ini ' + rupiah_(hasil.total) + ')' : '');
+    if (a.jumlahBulan > 1) pesan += '\n📅 Lunas di muka sampai ' + catatDimuka_(w.rumah, a.bulan, a.jumlahBulan, a.nominal, tgl, a.id);
     if (a.tunai === 'TAHAN') {
       a.oleh = oleh || 'Bendahara';
       const periode = catatTahanTunai_(a.pemegang, a, tgl);

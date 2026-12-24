@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js?v=202612240549"></script>
+<script src="config.js?v=202612240625"></script>
 <style>
   :root { --bg:#f5f6f8; --card:#fff; --ink:#1f2328; --muted:#667085; --line:#e4e7ec;
           --blue:#1a73e8; --green:#188038; --red:#d93025; --amber:#b06000; }
@@ -101,6 +101,7 @@
       <div id="boxMasuk" class="row">
         <div><label>No rumah</label><select id="fRumah"></select></div>
         <div><label>Metode</label><select id="fMetode"><option>TRANSFER</option><option>CASH</option></select></div>
+        <div><label>Untuk berapa bulan</label><select id="fJml"></select></div>
       </div>
       <div id="boxKeluar" hidden>
         <label>Keterangan pengeluaran</label>
@@ -199,7 +200,8 @@ async function muatRingkasan() {
   try {
     const r = await call('apiRingkasan', $('#bulan').value);
     if (!r) { el.innerHTML = '<div class="empty">Sheet bulan ini belum ada.</div>'; return; }
-    const pct = r.jumlahRumah ? Math.round(r.sudah.length / r.jumlahRumah * 100) : 0;
+    const dm = r.dimuka || [], lunas = r.sudah.length + dm.length;
+    const pct = r.jumlahRumah ? Math.round(lunas / r.jumlahRumah * 100) : 0;
     el.innerHTML = `
       <div class="stats">
         <div class="stat"><div class="l">Dana awal</div><div class="v">${rp(r.danaAwal)}</div></div>
@@ -208,7 +210,7 @@ async function muatRingkasan() {
         <div class="stat sisa"><div class="l">Sisa dana</div><div class="v">${rp(r.sisa)}</div></div>
       </div>
       <div class="card">
-        <b>${r.sudah.length} dari ${r.jumlahRumah} rumah sudah bayar (${pct}%)</b>
+        <b>${lunas} dari ${r.jumlahRumah} rumah lunas (${pct}%)</b>${dm.length ? ` <span class="muted">· ${r.sudah.length} bayar bulan ini, ${dm.length} lunas di muka</span>` : ''}
         <div class="progress"><div style="width:${pct}%"></div></div>
         <a href="${esc(r.url)}" target="_blank" class="muted">Buka sheet "${esc(r.bulan)}" ↗</a>
       </div>
@@ -217,6 +219,8 @@ async function muatRingkasan() {
           ${r.belum.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.pj)}</td></tr>`).join('')}</table>`
           : '<div class="muted">Semua sudah bayar 🎉</div>'}
       </div>
+      ${dm.length ? `<div class="card"><h3>📅 Lunas di muka (${dm.length})</h3><table><tr><th>Rumah</th><th>Nama</th><th>Lunas sampai</th></tr>
+          ${dm.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.sampai)}</td></tr>`).join('')}</table></div>` : ''}
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
         ${r.sudah.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>Tgl</th><th>Metode</th><th class="n">Nominal</th></tr>
           ${r.sudah.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.tgl)}</td><td>${esc(b.metode)}</td><td class="n">${rp(b.nominal)}</td></tr>`).join('')}</table>`
@@ -251,6 +255,7 @@ async function muatAntrian() {
                  <div><label>Metode</label><select data-f="metode" onchange="this.closest('.q').querySelector('.cashbox').hidden = this.value !== 'CASH'">${['TRANSFER', 'CASH'].map(m => `<option ${m === a.metode ? 'selected' : ''}>${m}</option>`).join('')}</select></div>`
               : `<div style="grid-column:1/-1"><label>Keterangan</label><input data-f="ket" value="${esc(a.ket)}"></div>`}
             <div><label>Nominal</label><input data-f="nominal" type="number" value="${a.nominal}"></div>
+            ${a.jenis === 'MASUK' ? `<div><label>Untuk berapa bulan</label><select data-f="jumlahBulan">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<option value="${n}" ${n === (a.jumlahBulan || 1) ? 'selected' : ''}>${n === 1 ? '1 bulan' : n + ' bulan (bayar di muka)'}</option>`).join('')}</select></div>` : ''}
             <div><label>Bulan</label><select data-f="bulan">${META.pilihanBulan.concat(META.pilihanBulan.includes(a.bulan) ? [] : [a.bulan]).map(b => `<option ${b === a.bulan ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
           </div>
           ${a.jenis === 'MASUK' ? `<div class="row cashbox" ${a.metode === 'CASH' ? '' : 'hidden'}>
@@ -420,11 +425,13 @@ async function muatKirim() {
 function aturForm() {
   const masuk = $('#fJenis').value === 'MASUK';
   $('#boxMasuk').hidden = !masuk; $('#boxKeluar').hidden = masuk;
-  if (masuk) { const w = META.rumah.find(x => x.rumah === $('#fRumah').value); if (w) $('#fNominal').value = w.nominal; }
+  if (masuk) { const w = META.rumah.find(x => x.rumah === $('#fRumah').value); if (w) $('#fNominal').value = w.nominal * (Number($('#fJml').value) || 1); }
   else $('#fNominal').value = '';
 }
 $('#fJenis').onchange = aturForm;
 $('#fRumah').onchange = aturForm;
+$('#fJml').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<option value="${n}">${n === 1 ? '1 bulan' : n + ' bulan (bayar di muka)'}</option>`).join('');
+$('#fJml').onchange = aturForm;
 $('#fKet').oninput = () => { const r = META.rutin.find(x => x.ket === $('#fKet').value); if (r) $('#fNominal').value = r.nominal; };
 
 /** Kompres foto (maks 1600px, JPEG) agar unggah cepat & hemat Drive */
@@ -456,7 +463,7 @@ $('#btnSimpan').onclick = async () => {
   const f = {
     jenis: $('#fJenis').value, bulan: $('#fBulan').value, rumah: $('#fRumah').value,
     metode: $('#fMetode').value, ket: $('#fKet').value.trim(), nominal: Number($('#fNominal').value),
-    tanggal: $('#fTanggal').value,
+    tanggal: $('#fTanggal').value, jumlahBulan: Number($('#fJml').value) || 1,
   };
   if (!(f.nominal > 0)) return toast('Nominal belum diisi.', true);
   if (f.jenis === 'KELUAR' && !f.ket) return toast('Keterangan pengeluaran belum diisi.', true);

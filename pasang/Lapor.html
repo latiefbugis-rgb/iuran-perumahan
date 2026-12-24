@@ -40,7 +40,7 @@
   .row .ket b { color:var(--ink); font-weight:600; font-size:14px; display:block; }
   .row .rp { font-weight:600; white-space:nowrap; text-align:right; }
   .st { display:inline-block; font-size:12px; padding:2px 8px; border-radius:10px; font-weight:600; }
-  .st.ok { background:#e6f4ea; color:var(--green); } .st.no { background:#fdecea; color:var(--red); }
+  .st.ok { background:#e6f4ea; color:var(--green); } .st.no { background:#fdecea; color:var(--red); } .st.dm { background:#e8f0fe; color:var(--blue); }
   .thumbs { display:flex; gap:6px; margin-top:6px; flex-wrap:wrap; }
   .thumbs img, .thumbs a { width:46px; height:46px; border-radius:6px; object-fit:cover; border:1px solid var(--line); background:#f2f4f7; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:20px; text-decoration:none; }
   .lightbox { position:fixed; inset:0; background:rgba(0,0,0,.88); display:flex; flex-direction:column; align-items:center; justify-content:center; z-index:9; padding:16px; }
@@ -117,6 +117,8 @@
 
         <label>Nomor rumah</label><select id="rumah"></select>
         <label>Iuran bulan</label><select id="bulan"></select>
+        <label>Untuk berapa bulan</label><select id="jmlBulan"></select>
+        <div class="hint" id="hintJml"></div>
 
         <div id="boxMetode">
           <label>Cara bayar</label>
@@ -199,7 +201,7 @@ if (/lapor|cek/.test(location.hash)) bukaTab(location.hash.slice(1));
 /* ---------- Laporan kas untuk semua warga ---------- */
 let KAS = null, FILTER = 'semua';
 const thumb = (id, w) => 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(id) + '&sz=w' + (w || 200);
-const blokDari = r => String(r).split(/[-\/. ]/)[0].toUpperCase() || '-';
+const blokDari = r => (String(r).toUpperCase().match(/^[A-Z]+/) || ['-'])[0];
 function tglPendek(t) { const m = String(t).match(/^(\d{1,2})\/(\d{1,2})/); return m ? m[1] + ' ' + ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][m[2] - 1] : t; }
 function gambarBukti(ids) {
   if (!ids || !ids.length) return '';
@@ -229,16 +231,18 @@ async function muatKas(bulan) {
 }
 function gambarKas() {
   const k = KAS, q = ($('#kasCari') || {}).value || '';
-  const lunas = k.rumah.filter(r => r.nominal > 0).length, total = k.rumah.length;
+  const sudah = r => r.nominal > 0 || !!r.dimuka;
+  const lunas = k.rumah.filter(sudah).length, total = k.rumah.length;
   const pct = total ? Math.round(lunas * 100 / total) : 0;
-  const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === (r.nominal > 0)) &&
+  const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === sudah(r)) &&
     (!q || (r.rumah + ' ' + r.nama).toLowerCase().includes(q.toLowerCase())));
   let blok = '', baris = '';
   list.forEach(r => {
     const b = blokDari(r.rumah);
     if (b !== blok) { baris += `<div class="blok">Blok ${esc(b)}</div>`; blok = b; }
     baris += `<div class="row"><div class="no">${esc(r.rumah)}${r.nama ? `<small>${esc(r.nama)}</small>` : ''}</div>
-      <div class="ket">${r.nominal > 0 ? `<span class="st ok">✓ Lunas</span> ${esc(tglPendek(r.tgl))} · ${r.metode === 'CASH' ? 'Tunai' : 'Transfer'}` : '<span class="st no">Belum bayar</span>'}${gambarBukti(r.bukti)}</div>
+      <div class="ket">${r.nominal > 0 ? `<span class="st ok">✓ Lunas</span> ${esc(tglPendek(r.tgl))} · ${r.metode === 'CASH' ? 'Tunai' : 'Transfer'}`
+        : r.dimuka ? `<span class="st dm">✓ Lunas di muka</span> s/d ${esc(r.dimuka)}` : '<span class="st no">Belum bayar</span>'}${gambarBukti(r.bukti)}</div>
       <div class="rp">${r.nominal > 0 ? rp(r.nominal) : ''}</div></div>`;
   });
   const grup = {};
@@ -276,13 +280,19 @@ function atur() {
   $('#boxDiterima').hidden = sec || !tunai;
   $('#lblFoto').textContent = tunai ? 'Foto kuitansi' : 'Foto bukti transfer';
 }
+const BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+function geser(b, n) { const m = String(b).split(' '); let i = BLN.indexOf(m[0]) + n, y = Number(m[1]); y += Math.floor(i / 12); i = ((i % 12) + 12) % 12; return BLN[i] + ' ' + y; }
 function isiNominal() {
+  const n = Number($('#jmlBulan').value) || 1;
   const r = M.rumah.find(x => x.rumah === $('#rumah').value);
-  if (r) $('#nominal').value = r.nominal;
+  if (r) $('#nominal').value = r.nominal * n;
+  $('#hintJml').textContent = n > 1 ? 'Bayar di muka: ' + $('#bulan').value + ' s/d ' + geser($('#bulan').value, n - 1) + '. Bulan-bulan berikutnya otomatis tercatat lunas.' : '';
 }
 document.querySelectorAll('input[name=pelapor], input[name=metode]').forEach(i => i.onchange = atur);
 $('#namaSecurity').onchange = atur;
 $('#rumah').onchange = isiNominal;
+$('#jmlBulan').onchange = isiNominal;
+$('#bulan').addEventListener('change', isiNominal);
 $('#fotoBox').onclick = () => $('#file').click();
 $('#salinRek').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(M.rekening); $('#salinRek').textContent = 'Tersalin ✓'; };
 
@@ -327,7 +337,7 @@ $('#kirim').onclick = async () => {
     bulan: $('#bulan').value, metode: sec ? 'CASH' : val('metode'), diterimaOleh: $('#diterima').value,
     tunai: sec && !$('#boxTahan').hidden ? val('tunai') : 'SERAH',
     nominal: Number($('#nominal').value), wa: sec ? '' : $('#wa').value.trim(), catatan: $('#catatan').value.trim(),
-    kode: $('#kode').value.trim(),
+    kode: $('#kode').value.trim(), jumlahBulan: Number($('#jmlBulan').value) || 1,
   };
   if (!f.rumah) return galat('Pilih nomor rumah.');
   if (!(f.nominal >= 1000)) return galat('Isi nominal pembayaran.');
@@ -340,7 +350,7 @@ $('#kirim').onclick = async () => {
     simpan('pelapor', f.pelapor); simpan('security', f.namaSecurity); simpan('kode', f.kode);
     if (!sec) { simpan('rumah', f.rumah); simpan('wa', f.wa); }
     $('#okId').textContent = r.id;
-    $('#okTabel').innerHTML = [['Rumah', r.rumah], ['Bulan', r.bulan], ['Cara bayar', r.metode === 'CASH' ? 'Tunai' : 'Transfer'], ['Nominal', rp(r.nominal)]]
+    $('#okTabel').innerHTML = [['Rumah', r.rumah], ['Bulan', r.jumlahBulan > 1 ? r.bulan + ' s/d ' + geser(r.bulan, r.jumlahBulan - 1) : r.bulan], ['Cara bayar', r.metode === 'CASH' ? 'Tunai' : 'Transfer'], ['Nominal', rp(r.nominal)]]
       .map(x => `<tr><td>${x[0]}</td><td>${esc(x[1])}</td></tr>`).join('');
     $('#waBendahara').hidden = !r.waBendahara; if (r.waBendahara) $('#waBendahara').href = r.waBendahara;
     $('#waGrup').href = r.waGrup;
@@ -371,7 +381,9 @@ $('#btnCek').onclick = async () => {
   const el = $('#hasilCek'); el.innerHTML = '<p class="hint">Memeriksa…</p>';
   try {
     const s = await call('apiCekStatus', $('#cekRumah').value);
-    el.innerHTML = (s.sudah
+    el.innerHTML = (s.dimuka && !s.nominal
+      ? `<div class="status lunas">✅ <b>${esc(s.rumah)}</b> sudah lunas di muka sampai ${esc(s.dimuka)}</div>`
+      : s.sudah
       ? `<div class="status lunas">✅ <b>${esc(s.rumah)}</b> sudah membayar iuran ${esc(s.bulan)}<br>${rp(s.nominal)} · ${esc(s.tgl)} · ${esc(s.metode)}</div>`
       : `<div class="status belum">⏳ <b>${esc(s.rumah)}</b> belum tercatat membayar iuran ${esc(s.bulan)} (${rp(s.iuran)})</div>`) +
       (s.menunggu.length ? '<p><b>Laporan menunggu verifikasi:</b></p><table>' +
@@ -386,6 +398,7 @@ $('#btnCek').onclick = async () => {
     $('#rek').textContent = M.rekening || '-';
     const opsiRumah = '<option value="">– pilih –</option>' + M.rumah.map(r => `<option>${esc(r.rumah)}</option>`).join('');
     $('#rumah').innerHTML = opsiRumah; $('#cekRumah').innerHTML = opsiRumah;
+    $('#jmlBulan').innerHTML = [1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<option value="${n}">${n === 1 ? '1 bulan' : n + ' bulan (bayar di muka)'}</option>`).join('');
     $('#bulan').innerHTML = M.pilihanBulan.map(b => `<option ${b === M.bulanIni ? 'selected' : ''}>${esc(b)}</option>`).join('');
     const sec = M.security.map(s => `<option>${esc(s.nama)}</option>`).join('');
     $('#namaSecurity').innerHTML = sec;

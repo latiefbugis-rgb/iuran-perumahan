@@ -51,6 +51,7 @@ function setupAwal() {
   buatSheet_(ss, APP.SH.ANTRIAN, KOL_ANTRIAN, [], [5, 9, 11], []);
   lengkapiHeader_(ss.getSheetByName(APP.SH.ANTRIAN), KOL_ANTRIAN);
   shGaji_();
+  shDimuka_();
   buatSheet_(ss, APP.SH.LOG, ['Waktu', 'Level', 'Pesan', 'Detail'], [], [], [150, 70, 300, 500]);
 
   ['Sheet1', 'Sheet 1', 'Lembar1', 'Lembar 1'].forEach(n => {

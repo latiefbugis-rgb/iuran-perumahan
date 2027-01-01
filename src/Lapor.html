@@ -111,6 +111,13 @@
   .c.l { background:#e4f1e6; color:var(--green); } .c.m { background:var(--blue-s); color:var(--blue); }
   .c.b { background:#fbe3dd; color:var(--red); } .c.k { color:#cdbfb1; }
   .c.ini { outline:2px solid #f6c39b; }
+  .salin { display:block; width:100%; margin-top:14px; padding:11px; border:0; border-radius:999px; background:rgba(255,255,255,.75); color:var(--accent-d); font:inherit; font-weight:800; cursor:pointer; }
+  .card:not(.saldo) .salin { background:var(--soft, #fde9d7); }
+  .dua { display:flex; gap:8px; margin-bottom:8px; } .dua select { flex:1; min-width:0; margin:0; }
+  .pjtag { display:inline-block; font-size:11px; color:var(--muted); background:#f6ece1; border-radius:999px; padding:1px 8px; margin-left:2px; }
+  .pjrow { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; }
+  .pjrow:last-of-type { border-bottom:0; }
+  #modeLapor { margin-bottom:12px; }
   .tagihan { border-radius:20px; padding:18px; margin-top:16px; }
   .tagihan.ada { background:linear-gradient(135deg,#fde4cc,#f9cfa6); }
   .tagihan.nol { background:#e4f1e6; color:var(--green); }
@@ -133,7 +140,7 @@
 <main>
 
   <section id="kas">
-    <div class="mode"><button class="on" data-m="bulan">📅 Per bulan</button><button data-m="tahun">🗓️ Rekap setahun</button></div>
+    <div class="mode" id="modeKas"><button class="on" data-m="bulan">📅 Per bulan</button><button data-m="tahun">🗓️ Setahun</button><button data-m="sampah">🚛 Sampah</button></div>
     <div id="modeBulan">
       <div class="kas-top"><select id="kasBulan"></select><button class="kecil" id="kasMuat" title="Muat ulang">↻ Muat ulang</button></div>
       <div id="kasIsi"><div class="card hint">Memuat laporan kas…</div></div>
@@ -142,9 +149,42 @@
       <div class="kas-top"><select id="rekapTahun"></select><button class="kecil" id="rekapMuat" title="Muat ulang">↻ Muat ulang</button></div>
       <div id="rekapIsi"><div class="card hint">Memuat rekap…</div></div>
     </div>
+    <div id="modeSampah" hidden>
+      <div class="kas-top"><select id="sampahBulan"></select><button class="kecil" id="sampahMuat" title="Muat ulang">↻ Muat ulang</button></div>
+      <div id="sampahIsi"><div class="card hint">Memuat laporan petugas sampah…</div></div>
+    </div>
   </section>
 
   <section id="lapor" hidden>
+    <div class="mode" id="modeLapor"><button class="on" data-l="iuran">💰 Pembayaran iuran</button><button data-l="sampah">🚛 Petugas sampah</button></div>
+    <div id="laporSampah" hidden>
+      <div id="sForm" class="card">
+        <p class="hint" style="margin-top:0">Foto petugas/truk sampah saat datang. Waktu kedatangan tercatat otomatis saat laporan dikirim.</p>
+        <label>Nama pelapor</label>
+        <input id="sPelapor" list="sPelaporList" maxlength="40" placeholder="mis. Pak Bahri">
+        <datalist id="sPelaporList"></datalist>
+        <label>Foto kedatangan</label>
+        <div class="fotoList" id="sFotoList"></div>
+        <div class="foto" id="sFotoBox">📷 Ketuk untuk ambil foto</div>
+        <input id="sFile" type="file" accept="image/*" capture="environment" multiple hidden>
+        <label>Catatan (opsional)</label>
+        <input id="sCatatan" maxlength="300" placeholder="mis. truk kelurahan, angkut 2 kali">
+        <div id="sBoxKode" hidden><label>Kode lapor</label><input id="sKode" autocomplete="off"></div>
+        <div class="err" id="sErr"></div>
+        <button class="kirim" id="sKirim">Kirim laporan kedatangan</button>
+      </div>
+      <div id="sOk" class="card ok" hidden>
+        <div class="big">🚛</div>
+        <div>Kedatangan tercatat:</div>
+        <div class="id" id="sOkWaktu"></div>
+        <div class="wa-box">
+          <a class="wa" id="sWaGrup" target="_blank">📢 Kirim ke grup WA</a>
+          <button class="wa" id="sWaFoto" hidden>🖼️ Bagikan foto + teks ke WA</button>
+          <button class="kecil" id="sSalin">Salin teks</button>
+        </div>
+        <button class="kirim" id="sLagi" style="background:#fff;color:var(--accent);border:1.5px solid var(--accent)">Lapor lagi</button>
+      </div>
+    </div>
     <div id="formBox">
       <div class="card">
         <div class="rek">💳 <b id="rek">…</b><button class="kecil" id="salinRek">Salin</button></div>
@@ -271,7 +311,7 @@ function gambarBukti(ids) {
 }
 document.addEventListener('click', e => {
   const t = e.target.closest('[data-id]');
-  if (!t || !t.closest('#kasIsi')) return;
+  if (!t || !t.closest('#kasIsi, #sampahIsi')) return;
   const id = t.dataset.id, box = document.createElement('div');
   box.className = 'lightbox';
   box.innerHTML = `<img src="${thumb(id, 1600)}" alt="bukti"><div><a href="https://drive.google.com/file/d/${encodeURIComponent(id)}/view" target="_blank" rel="noopener">Buka di Google Drive</a> <button>Tutup</button></div>`;
@@ -291,12 +331,44 @@ async function muatKas(bulan) {
   } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message || e)}</div>`; }
   finally { $('#kasMuat').textContent = '↻ Muat ulang'; }
 }
+/** Salin teks ke papan klip (dengan cadangan untuk browser lama) */
+function salinTeks(teks, btn) {
+  const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = t, 2500); } };
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(teks).then(ok).catch(() => cadangan());
+  cadangan();
+  function cadangan() { const ta = document.createElement('textarea'); ta.value = teks; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { prompt('Salin teks ini:', teks); } ta.remove(); }
+}
+let FPJ = '', FMET = '';
+const sudahBayar = r => r.nominal > 0 || !!r.dimuka;
+const caraBayar = r => r.nominal > 0 ? (r.metode === 'CASH' ? 'CASH' : 'TRANSFER') : r.dimuka ? 'DIMUKA' : '';
+function rekapPJ(k) {
+  const g = {};
+  k.rumah.forEach(r => { const p = r.pj || '(tanpa PJ)'; (g[p] = g[p] || { pj: p, total: 0, lunas: 0, belum: [] }).total++; if (sudahBayar(r)) g[p].lunas++; else g[p].belum.push(r.rumah); });
+  return Object.values(g).sort((a, b) => b.belum.length - a.belum.length || a.pj.localeCompare(b.pj));
+}
+function teksKas(k) {
+  const lunas = k.rumah.filter(sudahBayar).length, belum = k.rumah.filter(r => !sudahBayar(r));
+  const grup = {};
+  k.keluar.forEach(x => { const g = x.ket.split(' (')[0]; grup[g] = (grup[g] || 0) + x.nominal; });
+  return `📊 *Laporan Kas ${k.nama}*\n*${k.bulan.toUpperCase()}*\n\n` +
+    `Dana awal : ${rp(k.danaAwal)}\nPemasukan : ${rp(k.pemasukan)} (${lunas}/${k.rumah.length} rumah lunas)\nPengeluaran : ${rp(k.pengeluaran)}\n` +
+    Object.keys(grup).map(g => `   • ${g} ${rp(grup[g])}`).join('\n') + (Object.keys(grup).length ? '\n' : '') +
+    `*Sisa dana : ${rp(k.sisa)}*\n` + (belum.length ? `\nBelum bayar (${belum.length}): ${belum.map(r => r.rumah).join(', ')}\n` : '\nSemua rumah sudah lunas 🎉\n') +
+    `\nDetail & foto bukti: ${location.origin + location.pathname}`;
+}
+function teksPJ(k) {
+  return `👮 *Rekap Penagihan per PJ – ${k.bulan}*\n${k.nama}\n\n` + rekapPJ(k).map(p => p.belum.length
+    ? `⏳ *${p.pj}*: ${p.lunas}/${p.total} lunas\n    Belum: ${p.belum.join(', ')}`
+    : `✅ *${p.pj}*: ${p.lunas}/${p.total} – selesai`).join('\n') + `\n\nDetail: ${location.origin + location.pathname}`;
+}
 function gambarKas() {
   const k = KAS, q = ($('#kasCari') || {}).value || '';
-  const sudah = r => r.nominal > 0 || !!r.dimuka;
-  const lunas = k.rumah.filter(sudah).length, total = k.rumah.length;
+  const lunas = k.rumah.filter(sudahBayar).length, total = k.rumah.length;
   const pct = total ? Math.round(lunas * 100 / total) : 0;
-  const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === sudah(r)) &&
+  const pjList = [...new Set(k.rumah.map(r => r.pj).filter(Boolean))].sort();
+  if (FPJ && pjList.indexOf(FPJ) < 0) FPJ = '';
+  const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === sudahBayar(r)) &&
+    (!FPJ || r.pj === FPJ) && (!FMET || caraBayar(r) === FMET) &&
     (!q || (r.rumah + ' ' + r.nama).toLowerCase().includes(q.toLowerCase())));
   let blok = '', baris = '';
   list.forEach(r => {
@@ -304,35 +376,75 @@ function gambarKas() {
     if (b !== blok) { baris += `<div class="blok">Blok ${esc(b)}</div>`; blok = b; }
     baris += `<div class="row"><div class="no">${esc(r.rumah)}${r.nama ? `<small>${esc(r.nama)}</small>` : ''}</div>
       <div class="ket">${r.nominal > 0 ? `<span class="st ok">✓ Lunas</span> ${esc(tglPendek(r.tgl))} · ${r.metode === 'CASH' ? 'Tunai' : 'Transfer'}`
-        : r.dimuka ? `<span class="st dm">✓ Lunas di muka</span> s/d ${esc(r.dimuka)}` : '<span class="st no">Belum bayar</span>'}${gambarBukti(r.bukti)}</div>
+        : r.dimuka ? `<span class="st dm">✓ Lunas di muka</span> s/d ${esc(r.dimuka)}` : '<span class="st no">Belum bayar</span>'}${r.pj && !FPJ ? ` <span class="pjtag">👮 ${esc(r.pj)}</span>` : ''}${gambarBukti(r.bukti)}</div>
       <div class="rp">${r.nominal > 0 ? rp(r.nominal) : ''}</div></div>`;
   });
-  const grup = {};
-  k.keluar.forEach(x => { const g = x.ket.split(' (')[0]; (grup[g] = grup[g] || []).push(x); });
   const keluar = k.keluar.map(x => `<div class="row"><div class="ket"><b>${esc(x.ket)}</b>${esc(tglPendek(x.tgl))}${gambarBukti(x.bukti)}</div><div class="rp">${rp(x.nominal)}</div></div>`).join('');
+  const pjRekap = rekapPJ(k).map(p => `<div class="pjrow" data-pj="${esc(p.pj)}"><div><b>${esc(p.pj)}</b><br><span class="hint">${p.belum.length ? 'Belum: ' + esc(p.belum.join(', ')) : 'Semua rumah lunas'}</span></div>
+      <div style="text-align:right;white-space:nowrap">${p.belum.length ? `<span class="st no">${p.lunas}/${p.total}</span>` : `<span class="st ok">✓ Selesai</span>`}</div></div>`).join('');
+  const nShow = list.length, rpShow = list.reduce((s, r) => s + (r.nominal || 0), 0);
   $('#kasIsi').innerHTML = `
     <div class="card saldo"><div class="lbl">Sisa dana ${esc(k.bulan)}</div><div class="big">${rp(k.sisa)}</div>
-      <div class="mini"><div>Dana awal<b>${rp(k.danaAwal)}</b></div><div>Pemasukan<b>${rp(k.pemasukan)}</b></div><div>Pengeluaran<b>${rp(k.pengeluaran)}</b></div></div></div>
+      <div class="mini"><div>Dana awal<b>${rp(k.danaAwal)}</b></div><div>Pemasukan<b>${rp(k.pemasukan)}</b></div><div>Pengeluaran<b>${rp(k.pengeluaran)}</b></div></div>
+      <button class="salin" id="salinKas">📋 Salin laporan kas untuk grup WA</button></div>
     <div class="card"><b>${lunas} dari ${total} rumah sudah bayar</b> <span class="hint">(${pct}%)</span>
       <div class="prog"><i style="width:${pct}%"></i></div>
       ${k.menunggu ? `<span class="chip">⏳ ${k.menunggu} laporan sedang diperiksa bendahara</span>` : ''}</div>
-    <div class="card"><b>💰 Pembayaran warga</b>
+    <div class="card"><b>👮 Rekap per PJ penagihan</b><p class="hint" style="margin:2px 0 6px">Ketuk nama PJ untuk melihat daftar rumahnya.</p>
+      ${pjRekap || '<p class="hint">Belum ada data PJ.</p>'}
+      <button class="salin" id="salinPJ">📋 Salin rekap PJ untuk grup WA</button></div>
+    <div class="card" id="kartuWarga"><b>💰 Pembayaran warga</b>
       <div class="filter">${['semua', 'lunas', 'belum'].map(f => `<button data-f="${f}" class="${f === FILTER ? 'on' : ''}">${{ semua: 'Semua', lunas: 'Sudah bayar', belum: 'Belum bayar' }[f]}</button>`).join('')}</div>
+      <div class="dua"><select id="fPJ"><option value="">👮 Semua PJ</option>${pjList.map(p => `<option ${p === FPJ ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+        <select id="fMet">${[['', '💳 Semua cara'], ['TRANSFER', 'Transfer'], ['CASH', 'Tunai'], ['DIMUKA', 'Lunas di muka']].map(o => `<option value="${o[0]}" ${o[0] === FMET ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
       <input id="kasCari" placeholder="🔍 Cari nomor rumah${k.tampilNama ? ' / nama' : ''}" value="${esc(q)}">
+      ${FPJ || FMET || FILTER !== 'semua' ? `<p class="hint">${nShow} rumah${rpShow ? ' · total ' + rp(rpShow) : ''}</p>` : ''}
       ${baris || '<p class="hint">Tidak ada data.</p>'}</div>
     <div class="card"><b>🧾 Pengeluaran</b>${keluar || '<p class="hint">Belum ada pengeluaran bulan ini.</p>'}</div>
     <div class="foot">Diperbarui ${esc(k.diperbarui)} · ketuk foto untuk memperbesar</div>`;
-  document.querySelectorAll('.filter button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; gambarKas(); });
+  document.querySelectorAll('#kasIsi .filter button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; gambarKas(); });
+  $('#fPJ').onchange = e => { FPJ = e.target.value; gambarKas(); };
+  $('#fMet').onchange = e => { FMET = e.target.value; gambarKas(); };
+  document.querySelectorAll('.pjrow').forEach(x => x.onclick = () => { FPJ = x.dataset.pj === '(tanpa PJ)' ? '' : x.dataset.pj; FILTER = 'semua'; gambarKas(); $('#kartuWarga').scrollIntoView({ behavior: 'smooth' }); });
+  $('#salinKas').onclick = e => salinTeks(teksKas(k), e.target);
+  $('#salinPJ').onclick = e => salinTeks(teksPJ(k), e.target);
   const cari = $('#kasCari');
   cari.oninput = () => { const pos = cari.selectionStart; gambarKas(); const c = $('#kasCari'); c.focus(); c.setSelectionRange(pos, pos); };
 }
+/* ---------- Laporan petugas sampah ---------- */
+let SAMPAH = null, SFILES = [];
+async function muatSampah(bulan) {
+  const el = $('#sampahIsi');
+  if (!SAMPAH) el.innerHTML = '<div class="card hint">Memuat laporan petugas sampah…</div>';
+  $('#sampahMuat').textContent = 'Memuat…';
+  try {
+    SAMPAH = await call('apiSampah', bulan || '');
+    if (SAMPAH.nonaktif) { el.innerHTML = '<div class="card hint">Laporan belum dibuka untuk warga.</div>'; return; }
+    $('#sampahBulan').innerHTML = SAMPAH.daftarBulan.map(b => `<option ${b === SAMPAH.bulan ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    const k = SAMPAH;
+    el.innerHTML = `
+      <div class="card saldo"><div class="lbl">Kedatangan petugas sampah · ${esc(k.bulan)}</div><div class="big">${k.jumlahHari} hari</div>
+        <div class="mini"><div>Laporan<b>${k.jumlah}</b></div><div style="flex:2">Terakhir datang<b>${esc(k.terakhir || '–')}</b></div></div>
+        <button class="salin" id="salinSampah">📋 Salin rekap untuk grup WA</button></div>
+      <div class="card"><b>🚛 Riwayat kedatangan</b>
+        ${k.list.length ? k.list.map(x => `<div class="row"><div class="no">${esc(x.tgl.slice(0, 5))}<small>${esc(x.hari)}</small></div>
+          <div class="ket"><b>Pukul ${esc(x.jam)}</b>Dilaporkan ${esc(x.pelapor)}${x.catatan ? ' · ' + esc(x.catatan) : ''}${gambarBukti(x.bukti)}</div></div>`).join('')
+          : '<p class="hint">Belum ada laporan kedatangan bulan ini. Laporkan lewat tombol <b>+ Lapor › Petugas sampah</b>.</p>'}</div>
+      <div class="foot">Diperbarui ${esc(k.diperbarui)} · ketuk foto untuk memperbesar</div>`;
+    $('#salinSampah').onclick = e => salinTeks(k.teks, e.target);
+  } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message || e)}</div>`; }
+  finally { $('#sampahMuat').textContent = '↻ Muat ulang'; }
+}
+$('#sampahBulan').onchange = () => muatSampah($('#sampahBulan').value);
+$('#sampahMuat').onclick = () => muatSampah($('#sampahBulan').value);
 /* ---------- Rekap setahun ---------- */
 let REKAP = null;
-document.querySelectorAll('.mode button').forEach(b => b.onclick = () => {
-  document.querySelectorAll('.mode button').forEach(x => x.classList.toggle('on', x === b));
-  const th = b.dataset.m === 'tahun';
-  $('#modeBulan').hidden = th; $('#modeTahun').hidden = !th;
-  if (th && !REKAP) muatRekap();
+document.querySelectorAll('#modeKas button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('#modeKas button').forEach(x => x.classList.toggle('on', x === b));
+  const m = b.dataset.m;
+  $('#modeBulan').hidden = m !== 'bulan'; $('#modeTahun').hidden = m !== 'tahun'; $('#modeSampah').hidden = m !== 'sampah';
+  if (m === 'tahun' && !REKAP) muatRekap();
+  if (m === 'sampah' && !SAMPAH) muatSampah();
 });
 async function muatRekap(tahun) {
   const el = $('#rekapIsi');
@@ -530,6 +642,56 @@ $('#btnCek').onclick = async () => {
   } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message)}</div>`; }
 };
 
+/* ---------- Form kedatangan petugas sampah ---------- */
+function modeLapor(m) {
+  document.querySelectorAll('#modeLapor button').forEach(x => x.classList.toggle('on', x.dataset.l === m));
+  $('#laporSampah').hidden = m !== 'sampah';
+  $('#formBox').hidden = m === 'sampah'; $('#okBox').hidden = true;
+}
+document.querySelectorAll('#modeLapor button').forEach(b => b.onclick = () => modeLapor(b.dataset.l));
+function tampilFotoS() {
+  $('#sFotoList').innerHTML = SFILES.map((x, i) => `<div class="th"><img src="${x.src}" alt="foto ${i + 1}">
+    <button type="button" class="hapus" data-i="${i}" aria-label="Hapus foto">✕</button></div>`).join('');
+  $('#sFotoList').querySelectorAll('.hapus').forEach(b => b.onclick = () => { SFILES.splice(Number(b.dataset.i), 1); tampilFotoS(); });
+  $('#sFotoBox').hidden = SFILES.length >= 3;
+  $('#sFotoBox').textContent = SFILES.length ? '➕ Tambah foto (' + SFILES.length + '/3)' : '📷 Ketuk untuk ambil foto';
+}
+$('#sFotoBox').onclick = () => $('#sFile').click();
+$('#sFile').onchange = async () => {
+  const baru = Array.from($('#sFile').files).slice(0, 3 - SFILES.length);
+  $('#sFile').value = '';
+  if (!baru.length) return;
+  $('#sFotoBox').textContent = 'Memproses foto…';
+  for (const f of baru) SFILES.push(await bacaFile(f));
+  tampilFotoS();
+};
+function galatS(m) { const e = $('#sErr'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
+$('#sKirim').onclick = async () => {
+  galatS('');
+  const f = { pelapor: $('#sPelapor').value.trim(), catatan: $('#sCatatan').value.trim(), kode: $('#sKode').value.trim() || $('#kode').value.trim() };
+  if (!f.pelapor) return galatS('Isi nama pelapor.');
+  if (!SFILES.length) return galatS('Ambil foto petugas / truk sampah.');
+  if (M && M.perluKode && !f.kode) return galatS('Isi kode lapor.');
+  f.files = SFILES.map(x => ({ name: x.name, type: x.type, data: x.data }));
+  const b = $('#sKirim'); b.disabled = true; b.textContent = 'Mengirim…';
+  try {
+    const r = await call('apiLaporSampah', f);
+    simpan('pelaporSampah', f.pelapor); if (f.kode) simpan('kode', f.kode);
+    $('#sOkWaktu').textContent = r.waktu;
+    $('#sWaGrup').href = r.waGrup;
+    $('#sSalin').onclick = e => salinTeks(r.teksWA, e.target);
+    const btn = $('#sWaFoto'); btn.hidden = true;
+    try {
+      const files = SFILES.map((x, n) => { const bin = atob(x.data), arr = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i); return new File([arr], 'sampah-' + (n + 1) + '.jpg', { type: x.type }); });
+      if (navigator.canShare && navigator.canShare({ files })) { btn.hidden = false; btn.onclick = () => navigator.share({ files, text: r.teksWA }).catch(() => {}); }
+    } catch (e) { /* berbagi tidak didukung */ }
+    $('#sForm').hidden = true; $('#sOk').hidden = false; SAMPAH = null; scrollTo(0, 0);
+  } catch (e) { galatS(e.message || String(e)); }
+  b.disabled = false; b.textContent = 'Kirim laporan kedatangan';
+};
+$('#sLagi').onclick = () => { SFILES = []; tampilFotoS(); $('#sCatatan').value = ''; $('#sOk').hidden = true; $('#sForm').hidden = false; };
+if (location.hash === '#sampah') { bukaTab('lapor'); modeLapor('sampah'); }
+
 (async function () {
   try {
     M = await call('apiFormAwal');
@@ -543,6 +705,9 @@ $('#btnCek').onclick = async () => {
     $('#namaSecurity').innerHTML = sec;
     $('#diterima').innerHTML = sec + '<option>Bendahara</option>';
     $('#boxKode').hidden = !M.perluKode;
+    $('#sBoxKode').hidden = !M.perluKode || !!ambil('kode');
+    $('#sPelaporList').innerHTML = M.security.map(x => `<option value="${esc(x.nama)}">`).join('');
+    $('#sPelapor').value = ambil('pelaporSampah') || ambil('security');
     // isi ulang pilihan terakhir
     if (ambil('pelapor') === 'SECURITY') document.querySelector('input[value=SECURITY]').checked = true;
     if (ambil('security')) $('#namaSecurity').value = ambil('security');

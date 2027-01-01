@@ -415,5 +415,29 @@ setTanggal(2027, 2, 10);
 run(`getSS_().getSheetByName(APP.SH.SECURITY).appendRow(['Dg. Juma', '', 1150000, 'Petugas Kebersihan'])`);
 eq('label gaji mengikuti jabatan', run(`labelGaji_('Dg. Juma', 'kasbon')`), 'Gaji petugas kebersihan Dg. Juma (kasbon)');
 eq('jabatan kosong = security', run(`labelGaji_('Pak Budi', 'x')`), 'Gaji security Pak Budi (x)');
+// Laporan petugas sampah
+{
+  const foto = [{ name: 'a.jpg', type: 'image/jpeg', data: 'QUJD' }];
+  let err = ''; try { run(`apiLaporSampah(${JSON.stringify({ pelapor: 'Pak Bahri', kode: 'mawar', files: [] })})`); } catch (e) { err = e.message; }
+  eq('sampah: foto wajib', /wajib/.test(err), true);
+  const r1 = run(`apiLaporSampah(${JSON.stringify({ pelapor: 'Pak Bahri', kode: 'mawar', catatan: 'truk kelurahan', files: foto })})`);
+  run(`apiLaporSampah(${JSON.stringify({ pelapor: 'Pak Erick', kode: 'mawar', files: foto })})`);
+  eq('sampah: balasan berisi waktu & teks WA', [!!r1.waktu, /Petugas sampah datang/.test(r1.teksWA), /^https:\/\/wa\.me/.test(r1.waGrup)], [true, true, true]);
+  C.remove && C.remove('sampah_' + run('namaBulan_()').replace(/\s+/g, '_'));
+  const rk = run(`apiSampah('')`);
+  eq('sampah: rekap bulan ini (2 laporan, 1 hari)', [rk.jumlah, rk.jumlahHari, rk.list[0].pelapor], [2, 1, 'Pak Erick']);
+  eq('sampah: teks salin berisi jumlah hari', /Kedatangan: \*1 hari\*/.test(rk.teks), true);
+}
+// Ubah data warga dari dashboard
+{
+  const d = run(`apiWargaDaftar('adm')`);
+  const w = d.warga.find(x => x.status === 'AKTIF');
+  run(`apiWargaSimpan('adm', '${w.rumah}', ${JSON.stringify({ nominal: 160000, pj: w.pj, status: 'AKTIF', wa: '', catatan: 'bayar lebih' })})`);
+  eq('ubah warga: nominal baru dipakai', run(`cariWarga_('${w.rumah}').nominal`), 160000);
+  let err = ''; try { run(`apiWargaSimpan('adm', '${w.rumah}', {nominal: 0, status: 'AKTIF'})`); } catch (e) { err = e.message; }
+  eq('ubah warga: aktif tanpa nominal ditolak', /NONAKTIF/.test(err), true);
+  let err2 = ''; try { run(`apiWargaSimpan('salah', '${w.rumah}', {nominal: 1000})`); } catch (e) { err2 = e.message; }
+  eq('ubah warga: butuh kunci dashboard', err2 !== '', true);
+}
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

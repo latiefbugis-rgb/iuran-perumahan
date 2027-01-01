@@ -15,6 +15,7 @@ const APP = {
     LOG: 'Log',
     GAJI: 'Gaji Security',
     DIMUKA: 'Bayar di Muka',
+    SAMPAH: 'Petugas Sampah',
   },
   BULAN: ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli',
           'agustus', 'september', 'oktober', 'november', 'desember'],

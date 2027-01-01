@@ -168,3 +168,46 @@ function apiAksi(key, aksi, bulan) {
     default: throw new Error('Aksi tidak dikenal: ' + aksi);
   }
 }
+
+/* ---------------- Data warga (ubah nominal / PJ / status dari dashboard) ---------------- */
+
+function apiWargaDaftar(key) {
+  cekKey_(key);
+  const sh = getSS_().getSheetByName(APP.SH.WARGA);
+  const rows = sh && sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues() : [];
+  const def = Number(setting_('Nominal Iuran Default', 0));
+  return {
+    iuranDefault: def,
+    pj: daftarSecurity_().map(s => s.nama).concat(['Bendahara']),
+    warga: rows.filter(r => String(r[1]).trim()).map(r => ({
+      nama: String(r[0]), rumah: String(r[1]).trim(), wa: String(r[2]), pj: String(r[3]),
+      nominal: r[4] === '' ? '' : Number(r[4]), status: String(r[5] || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+      catatan: String(r[6] || ''),
+    })).sort((a, b) => bandingRumah_(a.rumah, b.rumah)),
+  };
+}
+
+/** d = { nominal, pj, status, wa, catatan } untuk rumah tertentu */
+function apiWargaSimpan(key, rumah, d) {
+  cekKey_(key);
+  d = d || {};
+  const nominal = Math.round(Number(d.nominal));
+  if (!(nominal >= 0 && nominal <= 100000000)) throw new Error('Nominal iuran tidak valid.');
+  const status = String(d.status).toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+  if (status === 'AKTIF' && !(nominal >= 1000)) throw new Error('Rumah aktif harus punya nominal iuran (minimal Rp1.000). Untuk rumah yang tidak ditagih, pilih status NONAKTIF.');
+  const wa = d.wa ? normWA_(d.wa) : '';
+  if (wa && !/^62\d{8,13}$/.test(wa)) throw new Error('Nomor WhatsApp tidak valid.');
+  return denganKunci_(() => {
+    const sh = getSS_().getSheetByName(APP.SH.WARGA);
+    const k = rumahKey_(rumah);
+    const vals = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues();
+    const i = vals.findIndex(r => rumahKey_(r[0]) === k);
+    if (i < 0) throw new Error('Rumah tidak ditemukan.');
+    const row = i + 2;
+    sh.getRange(row, 3, 1, 5).setValues([[wa ? "'" + wa : '', String(d.pj || '').trim(), nominal || '', status, String(d.catatan || '').slice(0, 300)]]);
+    catatLog_('INFO', 'Ubah data warga', rumah + ': ' + rupiah_(nominal) + ', PJ ' + (d.pj || '-') + ', ' + status);
+    sinkronWarga_(namaBulan_()); // rumah yang baru diaktifkan langsung masuk sheet bulan ini
+    CacheService.getScriptCache().remove('kas_' + namaBulan_().replace(/\s+/g, '_'));
+    return { ok: true };
+  });
+}

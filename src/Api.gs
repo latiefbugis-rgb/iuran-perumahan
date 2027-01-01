@@ -15,7 +15,11 @@ const RPC_ = {
   apiCekStatus: (...a) => apiCekStatus(...a),
   apiKasPublik: (...a) => apiKasPublik(...a),
   apiRekapTahun: (...a) => apiRekapTahun(...a),
+  apiLaporSampah: (...a) => apiLaporSampah(...a),
+  apiSampah: (...a) => apiSampah(...a),
   apiTunggakan: (...a) => apiTunggakan(...a),
+  apiWargaDaftar: (...a) => apiWargaDaftar(...a),
+  apiWargaSimpan: (...a) => apiWargaSimpan(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),
   apiRingkasan: (...a) => apiRingkasan(...a),
@@ -97,7 +101,7 @@ function apiKasPublik(bulan) {
         const nom = Number(r[M.C_NOM - 1]) || 0;
         const dm = nom > 0 ? null : dimukaUntuk_(r[M.C_RUMAH - 1], bulan);
         hasil.rumah.push({
-          rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '',
+          rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '', pj: String(r[M.C_PJ - 1]).trim(),
           tgl: fmtTgl_(r[M.C_TGL - 1]), nominal: Number(r[M.C_NOM - 1]) || 0,
           metode: String(r[M.C_METODE - 1]), bukti: links.map(idDrive_).filter(Boolean),
           dimuka: dm ? dm.sampaiTeks : '',

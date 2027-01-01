@@ -22,7 +22,11 @@ const RPC_ = {
   apiCekStatus: (...a) => apiCekStatus(...a),
   apiKasPublik: (...a) => apiKasPublik(...a),
   apiRekapTahun: (...a) => apiRekapTahun(...a),
+  apiLaporSampah: (...a) => apiLaporSampah(...a),
+  apiSampah: (...a) => apiSampah(...a),
   apiTunggakan: (...a) => apiTunggakan(...a),
+  apiWargaDaftar: (...a) => apiWargaDaftar(...a),
+  apiWargaSimpan: (...a) => apiWargaSimpan(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),
   apiRingkasan: (...a) => apiRingkasan(...a),
@@ -104,7 +108,7 @@ function apiKasPublik(bulan) {
         const nom = Number(r[M.C_NOM - 1]) || 0;
         const dm = nom > 0 ? null : dimukaUntuk_(r[M.C_RUMAH - 1], bulan);
         hasil.rumah.push({
-          rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '',
+          rumah: String(r[M.C_RUMAH - 1]), nama: tampilNama ? String(r[M.C_NAMA - 1]) : '', pj: String(r[M.C_PJ - 1]).trim(),
           tgl: fmtTgl_(r[M.C_TGL - 1]), nominal: Number(r[M.C_NOM - 1]) || 0,
           metode: String(r[M.C_METODE - 1]), bukti: links.map(idDrive_).filter(Boolean),
           dimuka: dm ? dm.sampaiTeks : '',
@@ -530,6 +534,7 @@ const APP = {
     LOG: 'Log',
     GAJI: 'Gaji Security',
     DIMUKA: 'Bayar di Muka',
+    SAMPAH: 'Petugas Sampah',
   },
   BULAN: ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli',
           'agustus', 'september', 'oktober', 'november', 'desember'],
@@ -923,6 +928,49 @@ function apiAksi(key, aksi, bulan) {
     case 'tugas': kirimTugasSecurity_(bulan); return 'Daftar tagihan dikirim ke security.';
     default: throw new Error('Aksi tidak dikenal: ' + aksi);
   }
+}
+
+/* ---------------- Data warga (ubah nominal / PJ / status dari dashboard) ---------------- */
+
+function apiWargaDaftar(key) {
+  cekKey_(key);
+  const sh = getSS_().getSheetByName(APP.SH.WARGA);
+  const rows = sh && sh.getLastRow() >= 2 ? sh.getRange(2, 1, sh.getLastRow() - 1, 7).getValues() : [];
+  const def = Number(setting_('Nominal Iuran Default', 0));
+  return {
+    iuranDefault: def,
+    pj: daftarSecurity_().map(s => s.nama).concat(['Bendahara']),
+    warga: rows.filter(r => String(r[1]).trim()).map(r => ({
+      nama: String(r[0]), rumah: String(r[1]).trim(), wa: String(r[2]), pj: String(r[3]),
+      nominal: r[4] === '' ? '' : Number(r[4]), status: String(r[5] || 'AKTIF').toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF',
+      catatan: String(r[6] || ''),
+    })).sort((a, b) => bandingRumah_(a.rumah, b.rumah)),
+  };
+}
+
+/** d = { nominal, pj, status, wa, catatan } untuk rumah tertentu */
+function apiWargaSimpan(key, rumah, d) {
+  cekKey_(key);
+  d = d || {};
+  const nominal = Math.round(Number(d.nominal));
+  if (!(nominal >= 0 && nominal <= 100000000)) throw new Error('Nominal iuran tidak valid.');
+  const status = String(d.status).toUpperCase() === 'NONAKTIF' ? 'NONAKTIF' : 'AKTIF';
+  if (status === 'AKTIF' && !(nominal >= 1000)) throw new Error('Rumah aktif harus punya nominal iuran (minimal Rp1.000). Untuk rumah yang tidak ditagih, pilih status NONAKTIF.');
+  const wa = d.wa ? normWA_(d.wa) : '';
+  if (wa && !/^62\d{8,13}$/.test(wa)) throw new Error('Nomor WhatsApp tidak valid.');
+  return denganKunci_(() => {
+    const sh = getSS_().getSheetByName(APP.SH.WARGA);
+    const k = rumahKey_(rumah);
+    const vals = sh.getRange(2, 2, sh.getLastRow() - 1, 1).getValues();
+    const i = vals.findIndex(r => rumahKey_(r[0]) === k);
+    if (i < 0) throw new Error('Rumah tidak ditemukan.');
+    const row = i + 2;
+    sh.getRange(row, 3, 1, 5).setValues([[wa ? "'" + wa : '', String(d.pj || '').trim(), nominal || '', status, String(d.catatan || '').slice(0, 300)]]);
+    catatLog_('INFO', 'Ubah data warga', rumah + ': ' + rupiah_(nominal) + ', PJ ' + (d.pj || '-') + ', ' + status);
+    sinkronWarga_(namaBulan_()); // rumah yang baru diaktifkan langsung masuk sheet bulan ini
+    CacheService.getScriptCache().remove('kas_' + namaBulan_().replace(/\s+/g, '_'));
+    return { ok: true };
+  });
 }
 
 /* ======================= Dimuka.gs ======================= */
@@ -1848,6 +1896,119 @@ function emailKeBendahara_(subjek, bagian) {
     catatLog_('ERROR', 'Gagal kirim email', e.message);
     return false;
   }
+}
+
+/* ======================= Sampah.gs ======================= */
+/**
+ * LAPORAN KEDATANGAN PETUGAS SAMPAH
+ * Security/warga memotret petugas sampah saat datang -> tercatat waktu (jam server) + foto.
+ * Foto disimpan di folder bulan › "Petugas Sampah". Rekap per bulan bisa dilihat semua warga
+ * di halaman Kas dan disalin ke grup WA.
+ */
+const KOL_SAMPAH = ['Waktu', 'Bulan', 'Pelapor', 'Catatan', 'Bukti', 'ID'];
+const HARI_ID = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+
+function shSampah_() {
+  const ss = getSS_();
+  let sh = ss.getSheetByName(APP.SH.SAMPAH);
+  if (!sh) {
+    sh = ss.insertSheet(APP.SH.SAMPAH);
+    sh.getRange(1, 1, 1, KOL_SAMPAH.length).setValues([KOL_SAMPAH])
+      .setFontWeight('bold').setBackground('#1a73e8').setFontColor('#ffffff');
+    sh.setFrozenRows(1);
+    sh.getRange(2, 1, 2000, 1).setNumberFormat('dd/MM/yyyy HH:mm');
+    sh.getRange(2, 2, 2000, 1).setNumberFormat('@');
+    [150, 120, 160, 260, 320, 90].forEach((w, i) => sh.setColumnWidth(i + 1, w));
+  }
+  return sh;
+}
+
+/** f = { pelapor, catatan, kode, files:[{name,type,data}] } */
+function apiLaporSampah(f) {
+  f = f || {};
+  const kode = String(setting_('Kode Lapor', '')).trim();
+  if (kode && String(f.kode || '').trim().toLowerCase() !== kode.toLowerCase()) {
+    throw new Error('Kode lapor salah. Lihat deskripsi grup WhatsApp atau tanyakan ke bendahara.');
+  }
+  const pelapor = String(f.pelapor || '').trim().slice(0, 40);
+  if (!pelapor) throw new Error('Isi nama pelapor.');
+  const files = daftarFileMasuk_(f);
+  if (!files.length) throw new Error('Foto petugas sampah wajib dilampirkan.');
+  files.forEach(x => {
+    if (!/^image\//.test(String(x.type || ''))) throw new Error('Bukti harus berupa foto.');
+    if (String(x.data).length * 0.75 > BATAS_FILE_BYTES) throw new Error('Ukuran foto terlalu besar (maks 8 MB).');
+  });
+  const cache = CacheService.getScriptCache();
+  const n = Number(cache.get('sampah_all') || 0);
+  if (n >= 20) throw new Error('Terlalu banyak laporan. Silakan coba lagi 1 jam lagi.');
+  cache.put('sampah_all', String(n + 1), 3600);
+
+  return denganKunci_(() => {
+    const waktu = new Date(), bulan = namaBulan_(waktu), id = idBaru_('S');
+    const folder = subFolder_(pastikanFolderBulan_(bulan), 'Petugas Sampah');
+    const links = files.map((x, i) => {
+      const blob = Utilities.newBlob(Utilities.base64Decode(x.data), x.type || 'image/jpeg', String(x.name || 'foto.jpg').slice(0, 80));
+      const file = folder.createFile(blob);
+      file.setName(bersihkanNamaFile_('Sampah ' + fmtTgl_(waktu, 'yyyy-MM-dd HH.mm') + ' ' + pelapor + (files.length > 1 ? ' (' + (i + 1) + ')' : '')) +
+        ekstensi_(blob.getName(), blob.getContentType()));
+      if (buktiTerbuka_()) { try { file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) { /* kebijakan domain */ } }
+      return file.getUrl();
+    });
+    shSampah_().appendRow([waktu, txt_(bulan), pelapor, String(f.catatan || '').slice(0, 300), links.join(' '), id]);
+    cache.remove('sampah_' + bulan.replace(/\s+/g, '_'));
+    const teks = '🚛 *Petugas sampah datang*\n' + HARI_ID[waktu.getDay()] + ', ' + fmtTgl_(waktu, 'dd/MM/yyyy') +
+      ' pukul ' + fmtTgl_(waktu, 'HH.mm') + '\nDilaporkan: ' + pelapor + (f.catatan ? '\nCatatan: ' + String(f.catatan).slice(0, 300) : '');
+    return { id: id, waktu: fmtTgl_(waktu, 'dd/MM/yyyy HH.mm'), teksWA: teks, waGrup: linkWA_('', teks) };
+  });
+}
+
+function entriSampah_() {
+  const sh = getSS_().getSheetByName(APP.SH.SAMPAH);
+  if (!sh || sh.getLastRow() < 2) return [];
+  return sh.getRange(2, 1, sh.getLastRow() - 1, KOL_SAMPAH.length).getValues()
+    .filter(r => r[0] instanceof Date)
+    .map(r => ({
+      waktu: r[0], bulan: namaBulan_(r[0]), pelapor: String(r[2]), catatan: String(r[3]),
+      links: String(r[4]).split(/\s+/).filter(Boolean), id: String(r[5]),
+    }));
+}
+
+/** Rekap kedatangan per bulan (publik, tanpa data pribadi warga) */
+function apiSampah(bulan) {
+  if (!yes_(setting_('Halaman Kas Warga', 'YA'))) return { nonaktif: true };
+  const ini = namaBulan_();
+  const semua = entriSampah_();
+  const daftar = semua.map(e => e.bulan).concat([ini]).filter((b, i, a) => a.indexOf(b) === i)
+    .sort((a, b) => idxBulan_(b) - idxBulan_(a));
+  bulan = String(bulan || '').toLowerCase();
+  if (daftar.indexOf(bulan) < 0) bulan = ini;
+  const cache = CacheService.getScriptCache(), ck = 'sampah_' + bulan.replace(/\s+/g, '_');
+  const c = cache.get(ck);
+  if (c) return JSON.parse(c);
+
+  const list = semua.filter(e => e.bulan === bulan).sort((a, b) => a.waktu - b.waktu).map(e => ({
+    id: e.id, tgl: fmtTgl_(e.waktu, 'dd/MM/yyyy'), hari: HARI_ID[e.waktu.getDay()], jam: fmtTgl_(e.waktu, 'HH.mm'),
+    pelapor: e.pelapor, catatan: e.catatan, bukti: e.links.map(idDrive_).filter(Boolean),
+  }));
+  const hari = list.map(x => x.tgl).filter((t, i, a) => a.indexOf(t) === i);
+  const hasil = {
+    nama: String(setting_('Nama Perumahan', '')), bulan: bulan, daftarBulan: daftar,
+    list: list.slice().reverse(), jumlah: list.length, jumlahHari: hari.length,
+    terakhir: list.length ? list[list.length - 1].hari + ', ' + list[list.length - 1].tgl + ' ' + list[list.length - 1].jam : '',
+    teks: teksSampah_(bulan, list, hari.length),
+    diperbarui: fmtTgl_(new Date(), 'dd/MM/yyyy HH:mm'),
+  };
+  try { cache.put(ck, JSON.stringify(hasil), 120); } catch (e) { /* terlalu besar */ }
+  return hasil;
+}
+
+function teksSampah_(bulan, list, jumlahHari) {
+  const nama = String(setting_('Nama Perumahan', ''));
+  let t = '🚛 *Laporan Petugas Sampah' + (nama ? ' ' + nama : '') + '*\n*' + bulan.toUpperCase() + '*\n\n' +
+    'Kedatangan: *' + jumlahHari + ' hari* (' + list.length + ' laporan)\n\n';
+  t += list.length ? list.map(x => '• ' + x.hari.slice(0, 3) + ', ' + x.tgl.slice(0, 5) + ' – ' + x.jam +
+    (x.catatan ? ' (' + x.catatan + ')' : '')).join('\n') : 'Belum ada laporan kedatangan.';
+  return t;
 }
 
 /* ======================= Setup.gs ======================= */

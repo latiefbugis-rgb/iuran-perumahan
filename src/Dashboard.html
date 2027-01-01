@@ -76,6 +76,7 @@
   <button data-tab="kirim">Kirim WA</button>
   <button data-tab="gaji">Gaji Security</button>
   <button data-tab="input">Input Manual</button>
+  <button data-tab="warga">Warga</button>
   <button data-tab="aksi">Lainnya</button>
 </nav>
 <main>
@@ -84,6 +85,7 @@
   <section id="kirim" hidden><div class="empty">Memuat…</div></section>
 
   <section id="gaji" hidden><div class="empty">Memuat…</div></section>
+  <section id="warga" hidden><div class="empty">Memuat…</div></section>
   <section id="input" hidden>
     <div class="card">
       <h3>Input manual (bukti dari japri / pembayaran langsung)</h3>
@@ -174,6 +176,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'antrian') muatAntrian();
   if (b.dataset.tab === 'kirim') muatKirim();
   if (b.dataset.tab === 'gaji') muatGaji();
+  if (b.dataset.tab === 'warga') muatWarga();
 });
 $('#zoom').onclick = () => $('#zoom').style.display = 'none';
 function zoom(src) { $('#zoom img').src = src; $('#zoom').style.display = 'flex'; }
@@ -186,6 +189,9 @@ async function muatRingkasan() {
     const r = await call('apiRingkasan', $('#bulan').value);
     if (!r) { el.innerHTML = '<div class="empty">Sheet bulan ini belum ada.</div>'; return; }
     const dm = r.dimuka || [], lunas = r.sudah.length + dm.length;
+    const semuaR = r.sudah.map(x => Object.assign({ cara: x.metode === 'CASH' ? 'CASH' : 'TRANSFER' }, x))
+      .concat(dm.map(x => Object.assign({ cara: 'DIMUKA' }, x)), r.belum.map(x => Object.assign({ cara: 'BELUM' }, x)));
+    window._R = { r, semuaR };
     const pct = r.jumlahRumah ? Math.round(lunas / r.jumlahRumah * 100) : 0;
     el.innerHTML = `
       <div class="stats">
@@ -206,6 +212,11 @@ async function muatRingkasan() {
       </div>
       ${dm.length ? `<div class="card"><h3>📅 Lunas di muka (${dm.length})</h3><table><tr><th>Rumah</th><th>Nama</th><th>Lunas sampai</th></tr>
           ${dm.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.sampai)}</td></tr>`).join('')}</table></div>` : ''}
+      <div class="card"><h3>👮 Rekap per PJ penagihan</h3>
+        <div style="display:flex;gap:8px;margin-bottom:8px"><select id="rPJ" style="flex:1"><option value="">Semua PJ</option>${[...new Set(semuaR.map(x => x.pj).filter(Boolean))].sort().map(p => `<option>${esc(p)}</option>`).join('')}</select>
+          <select id="rMet" style="flex:1"><option value="">Semua cara</option><option value="TRANSFER">Transfer</option><option value="CASH">Tunai</option><option value="DIMUKA">Lunas di muka</option><option value="BELUM">Belum bayar</option></select></div>
+        <div id="rekapPJ"></div>
+        <button class="b" id="salinPJ">📋 Salin rekap PJ</button> <button class="b" id="salinKas">📋 Salin laporan kas</button></div>
       <div class="card"><h3>🧾 Tagihan per rumah (semua bulan)</h3><div id="tunggakan"><div class="muted">Menghitung…</div></div></div>
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
         ${r.sudah.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>Tgl</th><th>Metode</th><th class="n">Nominal</th></tr>
@@ -217,10 +228,39 @@ async function muatRingkasan() {
           ${r.keluar.map(k => `<tr><td>${esc(k.tgl)}</td><td>${esc(k.ket)}</td><td class="n">${rp(k.nominal)}</td></tr>`).join('')}</table>`
           : '<div class="muted">Belum ada.</div>'}
       </div>`;
+    gambarRekapPJ();
+    $('#rPJ').onchange = gambarRekapPJ; $('#rMet').onchange = gambarRekapPJ;
+    $('#salinPJ').onclick = e => salin(teksRekapPJ(), e.target);
+    $('#salinKas').onclick = async e => { const b = e.target; b.textContent = 'Menyiapkan…'; try { const p = await call('apiPesan', r.bulan); b.textContent = '📋 Salin laporan kas'; salin(p.laporan.teks, b); } catch (x) { b.textContent = '📋 Salin laporan kas'; alert(x.message); } };
     muatTunggakan();
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 
+function grupPJ(list) {
+  const g = {};
+  list.forEach(x => { const p = x.pj || '(tanpa PJ)'; (g[p] = g[p] || { pj: p, total: 0, lunas: 0, belum: [] }).total++; if (x.cara === 'BELUM') g[p].belum.push(x.rumah); else g[p].lunas++; });
+  return Object.values(g).sort((a, b) => b.belum.length - a.belum.length || a.pj.localeCompare(b.pj));
+}
+function gambarRekapPJ() {
+  const { semuaR } = window._R, fp = $('#rPJ').value, fm = $('#rMet').value;
+  const CARA = { TRANSFER: 'Transfer', CASH: 'Tunai', DIMUKA: 'Lunas di muka', BELUM: 'Belum bayar' };
+  let h = '';
+  if (!fp && !fm) {
+    h = '<table><tr><th>PJ</th><th>Lunas</th><th>Belum bayar</th></tr>' + grupPJ(semuaR).map(p => `<tr><td><b>${esc(p.pj)}</b></td>
+      <td>${p.lunas}/${p.total}</td><td>${p.belum.length ? esc(p.belum.join(', ')) : '<span style="color:var(--green);font-weight:700">✓ Selesai</span>'}</td></tr>`).join('') + '</table>';
+  } else {
+    const l = semuaR.filter(x => (!fp || x.pj === fp) && (!fm || x.cara === fm));
+    h = `<p class="muted">${l.length} rumah${l.some(x => x.nominal) ? ' · ' + rp(l.reduce((s, x) => s + (x.nominal || 0), 0)) : ''}</p>` + (l.length ? '<table><tr><th>Rumah</th><th>Nama</th><th>PJ</th><th>Status</th><th class="n">Nominal</th></tr>' +
+      l.map(x => `<tr><td>${esc(x.rumah)}</td><td>${esc(x.nama)}</td><td>${esc(x.pj)}</td><td>${CARA[x.cara]}${x.tgl ? ' · ' + esc(x.tgl) : ''}</td><td class="n">${x.nominal ? rp(x.nominal) : ''}</td></tr>`).join('') + '</table>' : '');
+  }
+  $('#rekapPJ').innerHTML = h;
+}
+function teksRekapPJ() {
+  const { r, semuaR } = window._R, fp = $('#rPJ').value;
+  const g = grupPJ(semuaR.filter(x => !fp || x.pj === fp));
+  return `👮 *Rekap Penagihan per PJ – ${r.bulan}*\n\n` + g.map(p => p.belum.length
+    ? `⏳ *${p.pj}*: ${p.lunas}/${p.total} lunas\n    Belum: ${p.belum.join(', ')}` : `✅ *${p.pj}*: ${p.lunas}/${p.total} – selesai`).join('\n');
+}
 /** Daftar tagihan per rumah (tunggakan bulan-bulan sebelumnya + bulan ini) */
 async function muatTunggakan() {
   const el = $('#tunggakan');
@@ -238,9 +278,14 @@ async function muatTunggakan() {
     };
     el.innerHTML = t.list.length
       ? `<p class="muted" style="margin-top:0">${t.list.length} rumah punya tagihan, total <b>${rp(t.total)}</b> (termasuk ${esc(t.bulanIni)}).</p>
-         <input id="tgCari" placeholder="Cari nomor rumah / nama / PJ"><div id="tgList"></div>`
+         <input id="tgCari" placeholder="Cari nomor rumah / nama / PJ"><div id="tgList"></div>
+         <button class="b" id="salinTg">📋 Salin daftar tagihan</button>`
       : '<div class="muted">Semua rumah tidak punya tunggakan 🎉</div>';
-    if (t.list.length) { gambar(''); $('#tgCari').oninput = e => gambar(e.target.value); }
+    if (t.list.length) {
+      gambar(''); $('#tgCari').oninput = e => gambar(e.target.value);
+      $('#salinTg').onclick = e => salin(`🧾 *Tagihan iuran per rumah* (s/d ${t.bulanIni})\n\n` +
+        t.list.map(x => `• ${x.rumah}: ${rp(x.totalTagihan)} (${x.bulanBelum.join(', ')})`).join('\n') + `\n\n*Total: ${rp(t.total)}*`, e.target);
+    }
   } catch (e) { el.innerHTML = `<div class="muted">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 
@@ -332,7 +377,53 @@ function tombolWA(url, label, k) {
   return `<a class="wa ${sudahKlik(k) ? 'done' : ''}" target="_blank" href="${esc(url)}" onclick="tandai(this,'${esc(k)}')">${sudahKlik(k) ? '✓ ' : ''}${esc(label)}</a>`;
 }
 function salin(teks, btn) {
-  navigator.clipboard.writeText(teks).then(() => { btn.textContent = 'Tersalin ✓'; setTimeout(() => btn.textContent = 'Salin teks', 2000); });
+  const asli = btn.textContent;
+  const ok = () => { btn.textContent = '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = asli, 2500); };
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(teks).then(ok).catch(() => prompt('Salin teks ini:', teks));
+  else prompt('Salin teks ini:', teks);
+}
+/* ---------- Data warga: nominal iuran, PJ, status ---------- */
+let WARGA = null;
+async function muatWarga() {
+  const el = $('#warga');
+  if (!WARGA) el.innerHTML = '<div class="empty">Memuat…</div>';
+  try { WARGA = await call('apiWargaDaftar'); gambarWarga(); }
+  catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+function gambarWarga() {
+  const d = WARGA, q = ($('#wCari') || {}).value || '', fs = ($('#wStatus') || {}).value || '';
+  const l = d.warga.filter(w => (!q || (w.rumah + ' ' + w.nama + ' ' + w.pj).toLowerCase().includes(q.toLowerCase())) && (!fs || w.status === fs));
+  $('#warga').innerHTML = `<div class="card"><h3>🏠 Data warga</h3>
+      <p class="muted" style="margin-top:0">Ubah nominal iuran tetap, PJ penagih, atau status per rumah. Iuran standar ${rp(d.iuranDefault)} (sheet Pengaturan). Rumah yang tidak ditagih: status <b>NONAKTIF</b>.</p>
+      <div style="display:flex;gap:8px"><input id="wCari" placeholder="Cari rumah / nama / PJ" value="${esc(q)}" style="flex:2">
+      <select id="wStatus" style="flex:1"><option value="">Semua</option><option ${fs === 'AKTIF' ? 'selected' : ''}>AKTIF</option><option ${fs === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option></select></div>
+      <div id="wList">${l.map(w => `<div class="li" data-r="${esc(w.rumah)}"><div class="t"><b>${esc(w.rumah)}</b> ${esc(w.nama)}<br>
+          <span class="muted">👮 ${esc(w.pj || '-')}${w.catatan ? ' · ' + esc(w.catatan) : ''}</span></div>
+          <div style="text-align:right"><b>${w.status === 'NONAKTIF' ? '<span class="muted">Nonaktif</span>' : rp(w.nominal || d.iuranDefault)}</b></div>
+          <button class="b" onclick="ubahWarga('${esc(w.rumah)}')">Ubah</button></div>`).join('') || '<div class="muted">Tidak ada.</div>'}</div></div>`;
+  const c = $('#wCari'); c.oninput = () => { const p = c.selectionStart; gambarWarga(); const n = $('#wCari'); n.focus(); n.setSelectionRange(p, p); };
+  $('#wStatus').onchange = gambarWarga;
+}
+function ubahWarga(rumah) {
+  const w = WARGA.warga.find(x => x.rumah === rumah);
+  const box = document.querySelector(`#wList .li[data-r="${CSS.escape(rumah)}"]`);
+  const pj = WARGA.pj.indexOf(w.pj) < 0 && w.pj ? WARGA.pj.concat([w.pj]) : WARGA.pj;
+  box.outerHTML = `<div class="card" id="wEdit" style="border:2px solid var(--blue)"><b>Ubah ${esc(w.rumah)}</b> <span class="muted">${esc(w.nama)}</span>
+    <label>Iuran per bulan (Rp)</label><input id="eNom" type="number" inputmode="numeric" step="1000" value="${w.nominal === '' ? WARGA.iuranDefault : w.nominal}">
+    <div class="muted">Contoh: 75000, 100000, atau 160000 bila warga ingin membayar lebih.</div>
+    <label>PJ penagih</label><select id="ePJ"><option value="">–</option>${pj.map(p => `<option ${p === w.pj ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
+    <label>Status</label><select id="eSt"><option ${w.status === 'AKTIF' ? 'selected' : ''}>AKTIF</option><option ${w.status === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option></select>
+    <label>No. WhatsApp</label><input id="eWa" type="tel" value="${esc(w.wa)}">
+    <label>Catatan</label><input id="eCat" value="${esc(w.catatan)}">
+    <div style="display:flex;gap:8px;margin-top:12px"><button class="b pri" id="eSimpan">Simpan</button><button class="b" onclick="gambarWarga()">Batal</button></div>
+    <div class="muted" id="eMsg"></div></div>`;
+  $('#eSimpan').onclick = async () => {
+    const b = $('#eSimpan'); b.disabled = true; b.textContent = 'Menyimpan…';
+    try {
+      await call('apiWargaSimpan', rumah, { nominal: Number($('#eNom').value), pj: $('#ePJ').value, status: $('#eSt').value, wa: $('#eWa').value.trim(), catatan: $('#eCat').value.trim() });
+      await muatWarga();
+    } catch (e) { $('#eMsg').textContent = '⚠️ ' + e.message; b.disabled = false; b.textContent = 'Simpan'; }
+  };
 }
 /* ---------- Gaji & kasbon security ---------- */
 const NAMA_JENIS = { KASBON: 'Kasbon', TAHAN_TUNAI: 'Iuran tunai diambil', PENGEMBALIAN: 'Pengembalian', PELUNASAN: 'Pelunasan', BAWAAN: 'Bawaan bulan lalu' };

@@ -4,6 +4,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), SRC = path.join(ROOT, 'src'), OUT = path.join(ROOT, 'docs');
 fs.mkdirSync(OUT, { recursive: true });
 
+const IKON_V = '2'; // naikkan bila gambar ikon diganti, agar HP mengambil ikon baru
 const VERSI = new Date().toISOString().slice(0, 16).replace(/\D/g, '');
 
 function kepala(judul, manifest, ikon, warna) {
@@ -14,8 +15,8 @@ function kepala(judul, manifest, ikon, warna) {
 <meta name="apple-mobile-web-app-title" content="${judul}">
 <title>${judul}</title>
 <link rel="manifest" href="${manifest}">
-<link rel="icon" href="${ikon}">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="${ikon}?v=${IKON_V}">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=${IKON_V}">
 <script src="config.js?v=${VERSI}"></script>`;
 }
 
@@ -65,7 +66,7 @@ if (!KEY) document.addEventListener('DOMContentLoaded', () => {
 const manifest = (id, nama, pendek, start, warna, ikon) => JSON.stringify({
   id, name: nama, short_name: pendek, start_url: start, scope: './', display: 'standalone',
   background_color: '#fbf4ec', theme_color: warna, lang: 'id',
-  icons: [192, 512].map(s => ({ src: `${ikon}-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })),
+  icons: [192, 512].map(s => ({ src: `${ikon}-${s}.png?v=${IKON_V}`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })),
 }, null, 2) + '\n';
 fs.writeFileSync(path.join(OUT, 'manifest.json'), manifest('iuran-warga', 'Iuran Warga', 'Iuran', './', '#fbf4ec', 'icon'));
 fs.writeFileSync(path.join(OUT, 'admin.webmanifest'), manifest('iuran-bendahara', 'Bendahara Iuran', 'Bendahara', './admin.html', '#fbf4ec', 'icon-admin'));

@@ -39,14 +39,14 @@ function ubah(file, ganti) {
 
 fs.writeFileSync(path.join(OUT, 'index.html'), ubah('Lapor.html', [
   ['<base target="_top">\n', ''],
-  ['<meta charset="utf-8">', '<meta charset="utf-8">\n' + kepala('Iuran Warga', 'manifest.json', 'icon-192.png', '#1a73e8')],
+  ['<meta charset="utf-8">', '<meta charset="utf-8">\n' + kepala('Iuran Warga', 'manifest.json', 'icon-192.png', '#fbf4ec')],
   ['<?= namaPerumahan ?>', ''],
   ['</body>', PERIKSA_CONFIG + '\n</body>'],
 ]));
 
 fs.writeFileSync(path.join(OUT, 'admin.html'), ubah('Dashboard.html', [
   ['<base target="_top">\n', ''],
-  ['<meta charset="utf-8">', '<meta charset="utf-8">\n' + kepala('Bendahara Iuran', 'admin.webmanifest', 'icon-admin-192.png', '#0b7a43')],
+  ['<meta charset="utf-8">', '<meta charset="utf-8">\n' + kepala('Bendahara Iuran', 'admin.webmanifest', 'icon-admin-192.png', '#fbf4ec')],
   ['<?= namaPerumahan ?>', ''],
   [`const KEY = '<?= key ?>';`, `// Kunci dari link dashboard (#key=...) disimpan di HP ini, lalu dihapus dari alamat
 const KEY = (function () {
@@ -64,11 +64,11 @@ if (!KEY) document.addEventListener('DOMContentLoaded', () => {
 
 const manifest = (id, nama, pendek, start, warna, ikon) => JSON.stringify({
   id, name: nama, short_name: pendek, start_url: start, scope: './', display: 'standalone',
-  background_color: '#f5f6f8', theme_color: warna, lang: 'id',
+  background_color: '#fbf4ec', theme_color: warna, lang: 'id',
   icons: [192, 512].map(s => ({ src: `${ikon}-${s}.png`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })),
 }, null, 2) + '\n';
-fs.writeFileSync(path.join(OUT, 'manifest.json'), manifest('iuran-warga', 'Iuran Warga', 'Iuran', './', '#1a73e8', 'icon'));
-fs.writeFileSync(path.join(OUT, 'admin.webmanifest'), manifest('iuran-bendahara', 'Bendahara Iuran', 'Bendahara', './admin.html', '#0b7a43', 'icon-admin'));
+fs.writeFileSync(path.join(OUT, 'manifest.json'), manifest('iuran-warga', 'Iuran Warga', 'Iuran', './', '#fbf4ec', 'icon'));
+fs.writeFileSync(path.join(OUT, 'admin.webmanifest'), manifest('iuran-bendahara', 'Bendahara Iuran', 'Bendahara', './admin.html', '#fbf4ec', 'icon-admin'));
 
 fs.writeFileSync(path.join(OUT, 'sw.js'), `// Service worker: aplikasi tetap terbuka cepat; selalu ambil versi terbaru bila online
 const CACHE = 'iuran-${VERSI}';

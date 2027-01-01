@@ -34,6 +34,7 @@ function jalankanHarian_() {
     catch (err) { langkah.push(nama + ' ✗ ' + err.message); catatLog_('ERROR', 'Harian/' + nama + ': ' + err.message, err.stack); }
   };
 
+  if (yes_(setting_('Perbarui Otomatis', 'YA'))) coba('Perbarui kode', () => perbaruiDariGitHub_(false));
   coba('Sheet bulan', () => denganKunci_(() => sinkronWarga_(bulan)));
   const tglPengingat = daftarTanggal_(setting_('Tanggal Pengingat', '1,3,5'));
 

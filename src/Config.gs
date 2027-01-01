@@ -55,6 +55,7 @@ const SETTING_DEFAULTS = [
   ['Tampilkan Nama Warga', 'TIDAK', 'YA = halaman Kas Warga menampilkan nama warga, TIDAK = hanya nomor rumah'],
   ['URL Aplikasi Warga', '', 'Alamat aplikasi di GitHub Pages, mis. https://akun.github.io/iuran-perumahan/ (kosong = pakai URL Apps Script)'],
   ['Mode Debug', 'TIDAK', 'YA = catat isi mentah webhook ke sheet Log (untuk pengecekan awal)'],
+  ['Perbarui Otomatis', 'YA', 'YA = setiap pagi aplikasi otomatis memakai kode terbaru dari GitHub (URL tetap sama)'],
 ];
 
 /* ---------------- Akses spreadsheet & pengaturan ---------------- */

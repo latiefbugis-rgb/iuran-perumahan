@@ -140,6 +140,7 @@ eq('tolak: tipe file', errMsg(() => lapor({ rumah: 'A1-02', bulan, nominal: 1500
 eq('tolak: security tanpa nama', errMsg(() => lapor({ pelapor: 'SECURITY', namaSecurity: 'Orang Lain', rumah: 'A1-02', bulan, nominal: 150000, file: foto })), 'Pilih nama security.');
 
 // kode lapor
+run(`getSS_().getSheetByName('Pengaturan').getRange(2,1,60,1).getValues().forEach((r,i)=>{ if(r[0]==='Perbarui Otomatis') getSS_().getSheetByName('Pengaturan').getRange(i+2,2).setValue('TIDAK'); }); _settingCache=null;`);
 run(`getSS_().getSheetByName('Pengaturan').getRange(2,1,40,1).getValues().forEach((r,i)=>{ if(r[0]==='Kode Lapor') getSS_().getSheetByName('Pengaturan').getRange(i+2,2).setValue('mawar'); }); _settingCache=null;`);
 eq('kode lapor wajib', errMsg(() => lapor({ rumah: 'A1-02', bulan, nominal: 150000, file: foto })).startsWith('Kode lapor salah'), true);
 eq('kode lapor benar (huruf bebas)', lapor({ rumah: 'A1-02', bulan, nominal: 50000, kode: 'MAWAR', file: foto }).id, 'M0004');
@@ -438,6 +439,37 @@ eq('jabatan kosong = security', run(`labelGaji_('Pak Budi', 'x')`), 'Gaji securi
   eq('ubah warga: aktif tanpa nominal ditolak', /NONAKTIF/.test(err), true);
   let err2 = ''; try { run(`apiWargaSimpan('salah', '${w.rumah}', {nominal: 1000})`); } catch (e) { err2 = e.message; }
   eq('ubah warga: butuh kunci dashboard', err2 !== '', true);
+}
+// Pembaruan otomatis dari GitHub (fetch & Apps Script API ditiru)
+{
+  const fs = require('fs'), log = [], asliFetch = ctx.UrlFetchApp.fetch, asliDigest = ctx.Utilities.computeDigest;
+  const berkas = { 'Kode.gs': fs.readFileSync('pasang/Kode.gs', 'utf8'), 'Lapor.html': '<p>l</p>', 'Dashboard.html': '<p>d</p>', 'appsscript.json': fs.readFileSync('pasang/appsscript.json', 'utf8') };
+  ctx.ScriptApp.getScriptId = () => 'SID'; ctx.ScriptApp.getOAuthToken = () => 'TOK';
+  ctx.Utilities.computeDigest = (a, t) => Array.from(require('crypto').createHash('sha256').update(t).digest());
+  const res = (c, t) => ({ getResponseCode: () => c, getContentText: () => t });
+  ctx.UrlFetchApp.fetch = (url, o) => {
+    const m = url.match(/pasang\/([^?]+)/);
+    if (m) return res(200, berkas[m[1]]);
+    log.push((o.method || 'get').toUpperCase() + ' ' + url.replace('https://script.googleapis.com/v1/projects/', '') + (o.payload ? ' ' + o.payload.slice(0, 80) : ''));
+    if (/\/versions$/.test(url)) return res(200, '{"versionNumber":7}');
+    if (/\/deployments\?/.test(url)) return res(200, JSON.stringify({ deployments: [
+      { deploymentId: 'HEAD', deploymentConfig: { description: '' }, entryPoints: [{ entryPointType: 'WEB_APP' }] },
+      { deploymentId: 'WEB1', deploymentConfig: { versionNumber: 4, description: 'Iuran web' }, entryPoints: [{ entryPointType: 'WEB_APP' }] },
+      { deploymentId: 'LIB1', deploymentConfig: { versionNumber: 1, description: 'Iuran v1' }, entryPoints: [{ entryPointType: 'LIBRARY' }] }] }));
+    return res(200, '{}');
+  };
+  const r = run('perbaruiDariGitHub_(false)');
+  eq('perbarui: isi proyek diganti, versi baru dibuat', [r.berubah, r.versi, log[0].startsWith('PUT SID/content'), log[1].startsWith('POST SID/versions')], [true, 7, true, true]);
+  eq('perbarui: hanya deployment aplikasi web berversi yang dipindah', log.filter(x => x.startsWith('PUT SID/deployments/')).map(x => x.split(' ')[1]), ['SID/deployments/WEB1']);
+  eq('perbarui: isi yang dikirim memuat 4 berkas', JSON.parse(JSON.stringify(log[0])).includes('appsscript'), true);
+  log.length = 0;
+  eq('perbarui: tidak ada perubahan = tidak menerbitkan versi', [run('perbaruiDariGitHub_(false)').berubah, log.length], [false, 0]);
+  ctx.UrlFetchApp.fetch = (url, o) => url.includes('pasang/') ? res(200, berkas[url.match(/pasang\/([^?]+)/)[1]]) : res(403, '{"error":{"message":"Apps Script API has not been used in project"}}');
+  let err = ''; try { run('perbaruiDariGitHub_(true)'); } catch (e) { err = e.message; }
+  eq('perbarui: API belum aktif -> pesan petunjuk', /usersettings/.test(err), true);
+  const man = JSON.parse(berkas['appsscript.json']);
+  eq('manifest: izin pembaruan & web app publik', [man.oauthScopes.includes('https://www.googleapis.com/auth/script.projects'), man.oauthScopes.includes('https://www.googleapis.com/auth/script.deployments'), man.webapp.access], [true, true, 'ANYONE_ANONYMOUS']);
+  ctx.UrlFetchApp.fetch = asliFetch; ctx.Utilities.computeDigest = asliDigest;
 }
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

@@ -17,6 +17,7 @@ function onOpen() {
     .addItem('Tes email notifikasi', 'menuTesEmail')
     .addItem('Buka foto bukti lama untuk warga (halaman Kas)', 'menuBagikanBukti')
     .addItem('Pasang ulang trigger otomatis', 'menuPasangTrigger')
+    .addItem('Perbarui aplikasi dari GitHub', 'menuPerbarui')
     .addSeparator()
     .addSubMenu(SpreadsheetApp.getUi().createMenu('Opsional: gateway WA (Fonnte)')
       .addItem('Isi / hapus token Fonnte', 'isiTokenFonnte')

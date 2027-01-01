@@ -65,6 +65,10 @@ const ctx = {
   LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
   ContentService: { createTextOutput: t => ({ setMimeType() { return t; } }), MimeType: {} },
 };
+// Jam simulasi dikunci ke 13 Desember 2026 agar hasil uji tidak bergantung tanggal hari ini
+const JamAsli = Date;
+const TetapDate = class extends JamAsli { constructor(...a) { super(...(a.length ? a : [2026, 11, 13, 9])); } static now() { return new JamAsli(2026, 11, 13, 9).getTime(); } };
+ctx.Date = TetapDate;
 vm.createContext(ctx);
 for (const f of fs.readdirSync(SRC).filter(f => f.endsWith('.gs'))) vm.runInContext(fs.readFileSync(path.join(SRC, f), 'utf8'), ctx, { filename: f });
 const run = s => vm.runInContext(s, ctx);
@@ -183,7 +187,7 @@ props.SEQ_DUMMY = 1;
 lapor({ rumah: 'A1-10', bulan, nominal: 150000, kode: 'mawar', file: foto }); // 1 laporan menunggu
 const nEmail = emails.length;
 run(`jalankanHarian()`);
-const hariIni = new Date().getDate();
+const hariIni = 13;
 eq('harian: 1 email ringkasan tugas (antrian menunggu)', [emails.length - nEmail, emails.at(-1).htmlBody.includes('1 laporan menunggu verifikasi')], [1, true]);
 eq('harian: dijalankan sekali per hari', (run(`jalankanHarian()`), emails.length - nEmail), 1);
 eq('harian: tanpa error', run(`getSS_().getSheetByName('Log').getRange(2,2,getSS_().getSheetByName('Log').getLastRow()-1,1).getValues().filter(r=>r[0]==='ERROR').length`), 0);
@@ -194,7 +198,7 @@ run(`jalankanHarian_()`);
 const em = emails.at(-1).htmlBody;
 eq('tgl 1: sheet januari 2027 dibuat, dana awal dari desember', ss.getSheetByName('januari 2027').get(3, 2).f, "='desember 2026'!B6");
 eq('tgl 1: email berisi laporan, pengumuman, pencairan, pengingat', ['Laporan kas desember 2026', 'Pengumuman iuran', 'Pencairan', 'Jadwal pengingat'].map(x => em.includes(x)), [true, true, true, true]);
-ctx.Date = RealDate;
+ctx.Date = TetapDate;
 
 
 /* ---------- Gaji & kasbon security ---------- */
@@ -273,7 +277,7 @@ props.HARIAN_TERAKHIR = '';
 const nE = emails.length;
 run('jalankanHarian()');
 eq('tgl 6: email gajian security', emails.length > nE && emails.at(-1).htmlBody.includes('Gajian security hari ini'), true);
-ctx.Date = RealDate2;
+ctx.Date = TetapDate;
 
 /* ---------- Aplikasi web (PWA): API JSON & halaman Kas Warga ---------- */
 const rpc = (fn, args) => JSON.parse(run(`doPost(${JSON.stringify({ parameter: {}, postData: { contents: JSON.stringify({ rpc: fn, args }) } })})`));
@@ -319,6 +323,46 @@ eq('tanggal pengingat terbaca walau diubah Sheets jadi tanggal', run(`[daftarTan
   eq('baris impor manual terbaca', !!run(`dimukaUntuk_('a1-10', 'juni 2020')`), true);
   run(`shDimuka_().appendRow(['C9', new Date(2021, 0, 1), new Date(2021, 11, 1), 0, '', 'tanggal', '']); _dimukaCache = null`);
   eq('bulan berupa tanggal tetap terbaca', run(`dimukaUntuk_('C9', 'maret 2021').sampaiTeks`), 'desember 2021');
+}
+
+/* ---------- Beberapa foto, tanda LUNAS DI MUKA, rekap setahun ---------- */
+{
+  const bm = 'mei 2027', b1 = 'juni 2027';
+  // tanda di sheet bulanan untuk rumah lunas di muka (B2-01, dari uji bayar di muka)
+  const shJun = `getSS_().getSheetByName('${b1}')`;
+  const barisB2 = run(`barisRumah_(${shJun}, 'B2-01')`);
+  eq('sheet bulanan: tanda LUNAS DI MUKA di kolom Metode', run(`${shJun}.getRange(${barisB2}, APP.M.C_METODE).getValue()`), 'LUNAS DI MUKA s/d juli 2027');
+  eq('tanda tidak menambah pemasukan', run(`ringkasanBulan_('${b1}').pemasukan`), 0);
+  run(`shDimuka_().appendRow(["'A1-02", 'juni 2027', 'juni 2027', 0, '', 'uji', '']); _dimukaCache = null; sinkronWarga_('${b1}')`);
+  const barisA1 = run(`barisRumah_(${shJun}, 'A1-02')`);
+  eq('sinkron menandai baris baru dari sheet Bayar di Muka', run(`${shJun}.getRange(${barisA1}, APP.M.C_METODE).getValue()`), 'LUNAS DI MUKA s/d juni 2027');
+  run(`catatPemasukan_('${b1}', { rumah: 'A1-02', nominal: 150000, metode: 'TRANSFER', tanggal: new Date() })`);
+  eq('bayar di bulan bertanda: metode diganti, bukan digabung', run(`${shJun}.getRange(${barisA1}, APP.M.C_METODE).getValue()`), 'TRANSFER');
+
+  // beberapa foto (kosongkan batas laporan per jam)
+  run(`CacheService.getScriptCache().remove('lapor_A|1|10'); CacheService.getScriptCache().remove('lapor_all')`);
+  const r = lapor({ pelapor: 'WARGA', rumah: 'A1-10', bulan: bm, metode: 'TRANSFER', nominal: 150000, files: [foto, foto, foto], kode: 'mawar' });
+  const q = run(`bacaAntrian_('${r.id}')`);
+  eq('lapor 3 foto: 3 file tersimpan di antrian', [q.fileId.split(',').length, q.link.split(' ').length], [3, 3]);
+  eq('dashboard: 3 pratinjau', run(`apiAntrian('adm').find(x => x.id === '${r.id}').links.length`), 3);
+  run(`apiVerifikasi('adm', '${r.id}', {})`);
+  const shMei = `getSS_().getSheetByName('${bm}')`;
+  eq('verifikasi: 3 link bukti di sheet', run(`ambilLinks_(${shMei}.getRange(barisRumah_(${shMei}, 'A1-10'), APP.M.C_LINK)).length`), 3);
+  eq('lebih dari 5 foto ditolak', errMsg(() => lapor({ pelapor: 'WARGA', rumah: 'A1-10', bulan: bm, metode: 'TRANSFER', nominal: 150000, files: [foto, foto, foto, foto, foto, foto], kode: 'mawar' })), 'Maksimal 5 foto per laporan.');
+  const lama = lapor({ pelapor: 'WARGA', rumah: 'A1-10', bulan: bm, metode: 'TRANSFER', nominal: 150000, file: foto, kode: 'mawar' });
+  eq('formulir lama (satu file) tetap diterima', typeof lama.id, 'string');
+  run(`apiTolak('adm', '${lama.id}', 'uji')`);
+  run(`apiInputManual('adm', ${JSON.stringify({ jenis: 'KELUAR', ket: 'Perbaikan lampu', nominal: 50000, metode: 'CASH', bulan: bm, files: [foto, foto] })})`);
+  eq('pengeluaran 2 foto', run(`(() => { const sh = ${shMei}; const r = barisTerakhir_(sh, APP.M.E_KET); return [sh.getRange(r, APP.M.E_KET).getValue(), ambilLinks_(sh.getRange(r, APP.M.E_LINK)).length]; })()`), ['Perbaikan lampu', 2]);
+
+  // rekap setahun
+  run(`CacheService.getScriptCache().remove('rekap_2027')`);
+  const rk = run(`apiRekapTahun(2027)`);
+  const b2 = rk.rumah.find(x => x.rumah === 'B2-01');
+  eq('rekap: mei lunas, juni-juli lunas di muka, agustus tidak', [b2.s[4], b2.s[5], b2.s[6], b2.s[7] === 'M'], ['L', 'M', 'M', false]);
+  eq('rekap: tanpa WA dan tanpa nama (pengaturan TIDAK)', [JSON.stringify(rk).includes('0812'), b2.nama], [false, '']);
+  eq('rekap: tahun tidak dikenal → tahun berjalan', run(`apiRekapTahun(1999).tahun`), run('parseBulan_(namaBulan_()).y'));
+  eq('rekap lewat RPC publik', rpc('apiRekapTahun', [2027]).ok, true);
 }
 
 /* ---------- Keamanan: fungsi internal tidak dapat dipanggil dari halaman ---------- */

@@ -111,7 +111,7 @@ function verifikasi_(id, ubah, oleh) {
     if (!w) throw new Error('Rumah "' + a.rumah + '" tidak terdaftar di sheet Warga.');
     a.rumah = w.rumah;
     if (a.fileId) {
-      a.link = arsipkanBukti_(a.fileId, a.bulan,
+      a.link = arsipkanSemua_(a.fileId, a.bulan,
         fmtTgl_(tgl, 'yyyy-MM-dd') + ' ' + w.rumah + ' ' + a.metode + ' ' + a.nominal + ' (' + a.id + ')');
     }
     // Uang tunai dipegang security: ditahan sebagai pengambilan gaji, atau diserahkan ke bendahara
@@ -137,7 +137,7 @@ function verifikasi_(id, ubah, oleh) {
   } else {
     if (!a.ket) throw new Error('Keterangan pengeluaran belum diisi.');
     if (a.fileId) {
-      a.link = arsipkanBukti_(a.fileId, a.bulan,
+      a.link = arsipkanSemua_(a.fileId, a.bulan,
         fmtTgl_(tgl, 'yyyy-MM-dd') + ' PENGELUARAN ' + a.ket + ' ' + a.nominal + ' (' + a.id + ')');
     }
     catatPengeluaran_(a.bulan, { tanggal: tgl, keterangan: a.ket, nominal: a.nominal, link: a.link });

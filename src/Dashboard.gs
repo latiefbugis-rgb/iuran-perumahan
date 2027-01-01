@@ -90,7 +90,7 @@ function apiAntrian(key) {
   return daftarMenunggu_().slice(0, 40).map(a => ({
     id: a.id, waktu: fmtTgl_(a.waktu, 'dd/MM/yyyy HH:mm'), jenis: a.jenis, metode: a.metode,
     rumah: a.rumah, nominal: a.nominal, bulan: a.bulan, ket: a.ket, pengirim: a.pengirim,
-    namaPengirim: a.namaPengirim, link: a.link, gambar: gambarDataUrl_(a.fileId),
+    namaPengirim: a.namaPengirim, link: a.link, links: pecahId_(a.link), gambar: pecahId_(a.fileId).map(gambarDataUrl_),
     jumlahBulan: a.jumlahBulan, pemegang: a.pemegang, tunai: a.tunai || (a.metode === 'CASH' ? defaultTunai_(a.pemegang, a.waktu instanceof Date ? a.waktu : new Date()) : ''),
   }));
 }
@@ -134,12 +134,8 @@ function apiInputManual(key, f) {
   const pesan = denganKunci_(() => {
     const jenis = f.jenis === 'KELUAR' ? 'KELUAR' : 'MASUK';
     id = idBaru_(jenis === 'KELUAR' ? 'K' : 'M');
-    let fileId = '', link = '';
-    if (f.file && f.file.data) {
-      const blob = Utilities.newBlob(Utilities.base64Decode(f.file.data), f.file.type || 'image/jpeg', f.file.name || 'bukti.jpg');
-      const file = simpanBuktiSementara_(blob, id + ' ' + (jenis === 'MASUK' ? f.rumah : f.ket));
-      fileId = file.getId(); link = file.getUrl();
-    }
+    const simpan = simpanBanyak_(daftarFileMasuk_(f), id + ' ' + (jenis === 'MASUK' ? f.rumah : f.ket));
+    const fileId = simpan.ids, link = simpan.links;
     tambahAntrian_({
       id: id, waktu: tanggalDari_(f.tanggal) || new Date(), jenis: jenis,
       metode: jenis === 'MASUK' ? (f.metode || 'TRANSFER') : (f.metode || 'TRANSFER/CASH'),

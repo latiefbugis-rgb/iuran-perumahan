@@ -59,9 +59,39 @@ function arsipkanBukti_(fileId, namaBulanStr, namaBaru) {
   return f.getUrl();
 }
 
-function pindahkanKeDitolak_(fileId) {
-  if (!fileId) return;
-  try { DriveApp.getFileById(fileId).moveTo(subFolder_(rootFolder_(), '_Ditolak')); } catch (e) { /* abaikan */ }
+function pindahkanKeDitolak_(fileIds) {
+  pecahId_(fileIds).forEach(id => {
+    try { DriveApp.getFileById(id).moveTo(subFolder_(rootFolder_(), '_Ditolak')); } catch (e) { /* abaikan */ }
+  });
+}
+
+/* ---------- Beberapa foto per laporan ----------
+ * Di antrian: kolom File ID = "id1,id2", kolom Link Bukti = "url1 url2". */
+const MAKS_FOTO = 5;
+const pecahId_ = s => String(s || '').split(/[,\s]+/).filter(Boolean);
+
+/** Ambil daftar file dari formulir: f.files (baru) dan/atau f.file (lama) */
+function daftarFileMasuk_(f) {
+  const l = (Array.isArray(f && f.files) ? f.files : []).concat(f && f.file ? [f.file] : []).filter(x => x && x.data);
+  if (l.length > MAKS_FOTO) throw new Error('Maksimal ' + MAKS_FOTO + ' foto per laporan.');
+  return l;
+}
+
+/** Simpan semua file ke "_Menunggu Verifikasi"; kembalikan {ids, links} gabungan ('' jika tidak ada) */
+function simpanBanyak_(files, label) {
+  const ids = [], links = [];
+  files.forEach((x, i) => {
+    const blob = Utilities.newBlob(Utilities.base64Decode(x.data), x.type || 'image/jpeg', String(x.name || 'bukti.jpg').slice(0, 80));
+    const file = simpanBuktiSementara_(blob, label + (files.length > 1 ? ' (' + (i + 1) + ')' : ''));
+    ids.push(file.getId()); links.push(file.getUrl());
+  });
+  return { ids: ids.join(','), links: links.join(' ') };
+}
+
+/** Pindahkan semua bukti ke folder bulan; kembalikan URL dipisah spasi */
+function arsipkanSemua_(fileIds, namaBulanStr, namaBaru) {
+  const l = pecahId_(fileIds);
+  return l.map((id, i) => arsipkanBukti_(id, namaBulanStr, namaBaru + (l.length > 1 ? ' (' + (i + 1) + ')' : ''))).join(' ');
 }
 
 /** Gambar untuk pratinjau di dashboard (data URL). File besar -> thumbnail. */

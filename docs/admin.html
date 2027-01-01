@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js?v=202612240635"></script>
+<script src="config.js?v=202701010707"></script>
 <style>
   :root { --bg:#f5f6f8; --card:#fff; --ink:#1f2328; --muted:#667085; --line:#e4e7ec;
           --blue:#1a73e8; --green:#188038; --red:#d93025; --amber:#b06000; }
@@ -41,6 +41,7 @@
   .progress div { height:100%; background:var(--green); }
   .q { display:grid; grid-template-columns: 220px 1fr; gap:14px; }
   .q img { width:100%; border-radius:8px; border:1px solid var(--line); cursor:zoom-in; }
+  .q .gbr { display:grid; gap:6px; } .q .gbr img + img { margin-top:0; }
   .q .noimg { height:140px; display:flex; align-items:center; justify-content:center; background:#fafafa; color:var(--muted); border-radius:8px; }
   .tag { display:inline-block; padding:2px 8px; border-radius:10px; font-size:12px; font-weight:600; }
   .tag.MASUK { background:#e6f4ea; color:var(--green); }
@@ -112,8 +113,8 @@
         <div><label>Nominal (Rp)</label><input id="fNominal" type="number" min="0" step="1000"></div>
         <div><label>Tanggal</label><input id="fTanggal" type="date"></div>
       </div>
-      <label>Foto bukti</label>
-      <input id="fFile" type="file" accept="image/*,application/pdf">
+      <label>Foto bukti <span class="muted">(boleh lebih dari satu, maks 5)</span></label>
+      <input id="fFile" type="file" accept="image/*,application/pdf" multiple>
       <div class="btns"><button class="b pri" id="btnSimpan">Simpan</button></div>
     </div>
     <div id="hasilInput"></div>
@@ -244,8 +245,8 @@ async function muatAntrian() {
     if (!list.length) { el.innerHTML = '<div class="empty">Tidak ada bukti yang menunggu verifikasi 👍</div>'; return; }
     el.innerHTML = list.map(a => `
       <div class="card q" id="q_${esc(a.id)}">
-        <div>${a.gambar ? `<img src="${a.gambar}" onclick="zoom(this.src)" alt="bukti">` : '<div class="noimg">Tidak ada pratinjau</div>'}
-          ${a.link ? `<a href="${esc(a.link)}" target="_blank" class="muted">Buka file asli ↗</a>` : ''}</div>
+        <div>${(a.gambar || []).filter(Boolean).length ? `<div class="gbr">${a.gambar.filter(Boolean).map((g, i) => `<img src="${g}" onclick="zoom(this.src)" alt="bukti ${i + 1}">`).join('')}</div>` : '<div class="noimg">Tidak ada pratinjau</div>'}
+          ${(a.links || []).map((u, i, l) => `<a href="${esc(u)}" target="_blank" class="muted">Buka file asli${l.length > 1 ? ' ' + (i + 1) : ''} ↗</a>`).join(' · ')}</div>
         <div>
           <span class="tag ${esc(a.jenis)}">${a.jenis === 'MASUK' ? 'PEMASUKAN' : 'PENGELUARAN'}</span>
           <b>${esc(a.id)}</b> <span class="muted">· ${esc(a.waktu)} · dari ${esc(a.namaPengirim)}</span>
@@ -351,7 +352,7 @@ async function muatGaji() {
           ${r.tunaiMenunggu.length ? `<p style="color:#b06000">⚠️ ${r.tunaiMenunggu.length} laporan tunai belum diverifikasi: ${r.tunaiMenunggu.map(t => esc(t.id + ' ' + t.rumah)).join(', ')}. Verifikasi dulu sebelum melunasi.</p>` : ''}
           ${r.rincian.length ? `<details><summary class="muted">Rincian (${r.rincian.length})</summary><table>
             ${r.rincian.map(e => `<tr><td>${esc(e.tanggal)}</td><td>${NAMA_JENIS[e.jenis] || esc(e.jenis)}<br><span class="muted">${esc(e.ket)}</span></td>
-              <td class="n">${rp(e.nominal)}${e.link ? ` <a href="${esc(e.link)}" target="_blank">↗</a>` : ''}</td></tr>`).join('')}</table></details>` : ''}
+              <td class="n">${rp(e.nominal)}${String(e.link || '').split(/\s+/).filter(Boolean).map(u => ` <a href="${esc(u)}" target="_blank">↗</a>`).join('')}</td></tr>`).join('')}</table></details>` : ''}
           <div class="btns">
             <button class="b" onclick="formGaji(${i},'KASBON')">+ Kasbon</button>
             ${r.lunas ? '' : `<button class="b ok" onclick="formGaji(${i},'PELUNASAN')">Bayar sisa gaji</button>`}
@@ -375,7 +376,7 @@ function formGaji(i, aksi) {
     </div>
     ${aksi === 'PELUNASAN' ? `<p class="muted" style="margin:6px 0 0">Jika dibayar kurang/lebih dari sisa, selisihnya otomatis dibawa ke gaji bulan berikutnya.</p>`
       : `<label>Keterangan</label><input id="gK" placeholder="${aksi === 'KASBON' ? 'mis. keperluan sekolah anak' : 'mis. kelebihan ambil iuran tunai'}">`}
-    <label>Foto bukti (opsional)</label><input id="gF" type="file" accept="image/*,application/pdf">
+    <label>Foto bukti (opsional, maks 5)</label><input id="gF" type="file" accept="image/*,application/pdf" multiple>
     <div class="btns"><button class="b pri" id="gS">Simpan</button><button class="b" onclick="this.closest('.after').remove()">Batal</button></div>
   </div>`;
   $('#gS').onclick = async () => {
@@ -385,8 +386,7 @@ function formGaji(i, aksi) {
     if (aksi === 'PELUNASAN' && !confirm('Lunasi gaji ' + r.nama + ' periode ' + r.periode + ' sebesar ' + rp(f.nominal === '' ? Math.max(0, r.sisa) : f.nominal) + '?')) return;
     $('#gS').disabled = true;
     try {
-      const file = $('#gF').files[0];
-      if (file) f.file = await bacaFile(file);
+      f.files = await bacaSemua($('#gF'));
       const h = await call('apiGajiAksi', f);
       await muatGaji();
       tampilkanHasil(h, $('#hasilGaji'));
@@ -458,6 +458,14 @@ function bacaFile(file) {
   });
 }
 
+async function bacaSemua(input) {
+  const l = Array.from(input.files);
+  if (l.length > 5) throw new Error('Maksimal 5 foto.');
+  const hasil = [];
+  for (const f of l) hasil.push(await bacaFile(f));
+  return hasil;
+}
+
 $('#btnSimpan').onclick = async () => {
   const btn = $('#btnSimpan');
   const f = {
@@ -467,11 +475,11 @@ $('#btnSimpan').onclick = async () => {
   };
   if (!(f.nominal > 0)) return toast('Nominal belum diisi.', true);
   if (f.jenis === 'KELUAR' && !f.ket) return toast('Keterangan pengeluaran belum diisi.', true);
-  const file = $('#fFile').files[0];
-  if (!file && !confirm('Simpan tanpa foto bukti?')) return;
+  if ($('#fFile').files.length > 5) return toast('Maksimal 5 foto.', true);
+  if (!$('#fFile').files.length && !confirm('Simpan tanpa foto bukti?')) return;
   btn.disabled = true; btn.textContent = 'Menyimpan…';
   try {
-    if (file) f.file = await bacaFile(file);
+    f.files = await bacaSemua($('#fFile'));
     tampilkanHasil(await call('apiInputManual', f), $('#hasilInput'));
     $('#fFile').value = ''; $('#fKet').value = ''; aturForm();
     muatRingkasan();

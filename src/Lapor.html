@@ -75,6 +75,29 @@
   .wa-box b { display:block; margin-bottom:8px; }
   .wa { display:block; width:100%; text-align:center; padding:12px; margin-top:8px; border-radius:10px; background:#25d366; color:#fff; font-weight:600; font-size:15px; text-decoration:none; border:0; cursor:pointer; font-family:inherit; }
   .wa.alt { background:#fff; color:#128c4b; border:1px solid #25d366; }
+  .fotoList { display:flex; flex-wrap:wrap; gap:8px; margin:8px 0; }
+  .fotoList:empty { display:none; }
+  .fotoList .th { position:relative; width:76px; height:76px; border-radius:10px; overflow:hidden; border:1px solid #dadce0; background:#f1f3f4; }
+  .fotoList .th img { width:100%; height:100%; object-fit:cover; display:block; }
+  .fotoList .pdf { display:flex; align-items:center; justify-content:center; height:100%; font-size:13px; }
+  .fotoList .hapus { position:absolute; top:3px; right:3px; width:24px; height:24px; border-radius:50%; border:0; background:rgba(0,0,0,.6); color:#fff; font-size:13px; line-height:24px; padding:0; cursor:pointer; }
+  .mode { display:flex; gap:6px; margin-bottom:10px; }
+  .mode button { flex:1; padding:9px 6px; border:1px solid var(--line); border-radius:10px; background:#fff; font:inherit; font-size:14px; color:#5f6368; cursor:pointer; }
+  .mode button.on { background:#e8f0fe; border-color:var(--blue); color:var(--blue); font-weight:600; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:#5f6368; margin:8px 0; }
+  .legend i { font-style:normal; display:inline-block; width:20px; text-align:center; border-radius:4px; }
+  .grid { overflow-x:auto; margin:8px -4px 0; -webkit-overflow-scrolling:touch; }
+  .grid table { border-collapse:separate; border-spacing:2px; font-size:13px; min-width:100%; }
+  .grid th { position:sticky; left:0; background:#fff; text-align:left; padding:4px 8px 4px 2px; white-space:nowrap; font-weight:600; z-index:1; }
+  .grid th small { display:block; font-weight:400; color:#5f6368; font-size:11px; max-width:110px; overflow:hidden; text-overflow:ellipsis; }
+  .grid td.h { text-align:center; font-size:11px; color:#5f6368; padding:2px; min-width:30px; }
+  .grid tfoot td.h { font-weight:600; color:#202124; }
+  .grid td.h.ini { color:var(--blue); font-weight:700; }
+  .c { text-align:center; border-radius:4px; padding:3px 0; min-width:30px; font-weight:700; }
+  .c.l { background:#e6f4ea; color:var(--green); } .c.m { background:#e8f0fe; color:var(--blue); }
+  .c.b { background:#fdecea; color:var(--red); } .c.k { color:#bdc1c6; }
+  .c.ini { outline:2px solid #aecbfa; }
+  .grid tr.blk th { font-size:11px; font-weight:700; color:#5f6368; letter-spacing:.06em; text-transform:uppercase; padding:12px 2px 2px; }
 </style>
 </head>
 <body>
@@ -86,8 +109,15 @@
   <div class="tabs"><button class="on" data-t="kas">📊 Kas</button><button data-t="lapor">📝 Lapor</button><button data-t="cek">🔍 Cek</button></div>
 
   <section id="kas">
-    <div class="kas-top"><select id="kasBulan"></select><button class="kecil" id="kasMuat" title="Muat ulang">↻ Muat ulang</button></div>
-    <div id="kasIsi"><div class="card hint">Memuat laporan kas…</div></div>
+    <div class="mode"><button class="on" data-m="bulan">📅 Per bulan</button><button data-m="tahun">🗓️ Rekap setahun</button></div>
+    <div id="modeBulan">
+      <div class="kas-top"><select id="kasBulan"></select><button class="kecil" id="kasMuat" title="Muat ulang">↻ Muat ulang</button></div>
+      <div id="kasIsi"><div class="card hint">Memuat laporan kas…</div></div>
+    </div>
+    <div id="modeTahun" hidden>
+      <div class="kas-top"><select id="rekapTahun"></select><button class="kecil" id="rekapMuat" title="Muat ulang">↻ Muat ulang</button></div>
+      <div id="rekapIsi"><div class="card hint">Memuat rekap…</div></div>
+    </div>
   </section>
 
   <section id="lapor" hidden>
@@ -133,8 +163,9 @@
         <input id="nominal" type="number" inputmode="numeric" min="1000" step="1000">
 
         <label id="lblFoto">Foto bukti transfer</label>
-        <div class="foto" id="fotoBox">📷 Ketuk untuk ambil / pilih foto</div>
-        <input id="file" type="file" accept="image/*,application/pdf" hidden>
+        <div class="fotoList" id="fotoList"></div>
+        <div class="foto" id="fotoBox">📷 Ketuk untuk ambil / pilih foto <span class="hint">(bisa lebih dari satu, maks 5)</span></div>
+        <input id="file" type="file" accept="image/*,application/pdf" multiple hidden>
 
         <div id="boxWa">
           <label>No. WhatsApp Anda (opsional)</label>
@@ -177,7 +208,8 @@
 </main>
 
 <script>
-let M = null, FILE = null;
+let M = null, FILES = [];
+const MAKS_FOTO = 5;
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rp = n => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
@@ -264,6 +296,55 @@ function gambarKas() {
   const cari = $('#kasCari');
   cari.oninput = () => { const pos = cari.selectionStart; gambarKas(); const c = $('#kasCari'); c.focus(); c.setSelectionRange(pos, pos); };
 }
+/* ---------- Rekap setahun ---------- */
+let REKAP = null;
+document.querySelectorAll('.mode button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.mode button').forEach(x => x.classList.toggle('on', x === b));
+  const th = b.dataset.m === 'tahun';
+  $('#modeBulan').hidden = th; $('#modeTahun').hidden = !th;
+  if (th && !REKAP) muatRekap();
+});
+async function muatRekap(tahun) {
+  const el = $('#rekapIsi');
+  if (!REKAP) el.innerHTML = '<div class="card hint">Memuat rekap…</div>';
+  $('#rekapMuat').textContent = 'Memuat…';
+  try {
+    REKAP = await call('apiRekapTahun', tahun || '');
+    if (REKAP.nonaktif) { el.innerHTML = '<div class="card hint">Laporan kas belum dibuka untuk warga.</div>'; return; }
+    $('#rekapTahun').innerHTML = REKAP.daftarTahun.map(y => `<option ${y === REKAP.tahun ? 'selected' : ''}>${y}</option>`).join('');
+    gambarRekap();
+  } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message || e)}</div>`; }
+  finally { $('#rekapMuat').textContent = '↻ Muat ulang'; }
+}
+function gambarRekap() {
+  const k = REKAP, q = ($('#rekapCari') || {}).value || '';
+  const HURUF = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+  const SEL = { L: '<td class="c l" title="Lunas">✓</td>', M: '<td class="c m" title="Lunas di muka">✓</td>', B: '<td class="c b" title="Belum bayar">✗</td>', '': '<td class="c k">·</td>' };
+  const kol = m => m === k.bulanIni ? ' ini' : '';
+  const list = k.rumah.filter(r => !q || (r.rumah + ' ' + r.nama).toLowerCase().includes(q.toLowerCase()));
+  let blok = '', isi = '';
+  list.forEach(r => {
+    const b = blokDari(r.rumah);
+    if (b !== blok) { isi += `<tr class="blk"><th>Blok ${esc(b)}</th><td colspan="12"></td></tr>`; blok = b; }
+    isi += `<tr><th>${esc(r.rumah)}${r.nama ? `<small>${esc(r.nama)}</small>` : ''}</th>${r.s.map((x, m) => SEL[x].replace('class="c', 'class="c' + kol(m))).join('')}</tr>`;
+  });
+  $('#rekapIsi').innerHTML = `
+    <div class="card"><b>🗓️ Rekap iuran ${k.tahun}</b>
+      <div class="legend"><span><i class="c l">✓</i> Lunas</span><span><i class="c m">✓</i> Lunas di muka</span><span><i class="c b">✗</i> Belum bayar</span><span><i class="c k">·</i> Belum ada data</span></div>
+      <input id="rekapCari" placeholder="🔍 Cari nomor rumah${k.tampilNama ? ' / nama' : ''}" value="${esc(q)}">
+      <div class="grid"><table>
+        <thead><tr><th>Rumah</th>${HURUF.map((h, m) => `<td class="h${kol(m)}">${h}</td>`).join('')}</tr></thead>
+        <tbody>${isi || '<tr><td colspan="13" class="hint">Tidak ada data.</td></tr>'}</tbody>
+        <tfoot><tr><th>Lunas</th>${k.lunasPerBulan.map((n, m) => `<td class="h${kol(m)}">${k.adaData[m] || n ? n : ''}</td>`).join('')}</tr></tfoot>
+      </table></div>
+      <p class="hint">Geser tabel ke kanan untuk melihat semua bulan.</p></div>
+    <div class="foot">Diperbarui ${esc(k.diperbarui)}</div>`;
+  const cari = $('#rekapCari');
+  cari.oninput = () => { const pos = cari.selectionStart; gambarRekap(); const c = $('#rekapCari'); c.focus(); c.setSelectionRange(pos, pos); };
+}
+$('#rekapTahun').onchange = () => muatRekap($('#rekapTahun').value);
+$('#rekapMuat').onclick = () => muatRekap($('#rekapTahun').value);
+
 $('#kasBulan').onchange = () => muatKas($('#kasBulan').value);
 $('#kasMuat').onclick = () => muatKas($('#kasBulan').value);
 muatKas();
@@ -319,12 +400,21 @@ function bacaFile(file) {
     fr.readAsDataURL(file);
   });
 }
+const TEKS_FOTO = '📷 Ketuk untuk ambil / pilih foto <span class="hint">(bisa lebih dari satu, maks ' + MAKS_FOTO + ')</span>';
+function tampilFoto() {
+  $('#fotoList').innerHTML = FILES.map((x, i) => `<div class="th">${/^image/.test(x.type) ? `<img src="${x.src}" alt="bukti ${i + 1}">` : '<div class="pdf">📄 PDF</div>'}
+    <button type="button" class="hapus" onclick="hapusFoto(${i})" aria-label="Hapus foto">✕</button></div>`).join('');
+  $('#fotoBox').hidden = FILES.length >= MAKS_FOTO;
+  $('#fotoBox').innerHTML = FILES.length ? '➕ Tambah foto lain <span class="hint">(' + FILES.length + '/' + MAKS_FOTO + ')</span>' : TEKS_FOTO;
+}
+function hapusFoto(i) { FILES.splice(i, 1); tampilFoto(); }
 $('#file').onchange = async () => {
-  const f = $('#file').files[0];
-  if (!f) return;
+  const baru = Array.from($('#file').files).slice(0, MAKS_FOTO - FILES.length);
+  $('#file').value = '';
+  if (!baru.length) return;
   $('#fotoBox').textContent = 'Memproses foto…';
-  FILE = await bacaFile(f);
-  $('#fotoBox').innerHTML = /^image/.test(FILE.type) ? `<img src="${FILE.src}" alt="bukti"><div class="hint">Ketuk untuk ganti</div>` : '📄 ' + esc(f.name);
+  for (const f of baru) FILES.push(await bacaFile(f));
+  tampilFoto();
 };
 
 function galat(m) { const e = $('#err'); e.textContent = m; e.style.display = m ? 'block' : 'none'; }
@@ -341,9 +431,9 @@ $('#kirim').onclick = async () => {
   };
   if (!f.rumah) return galat('Pilih nomor rumah.');
   if (!(f.nominal >= 1000)) return galat('Isi nominal pembayaran.');
-  if (!FILE) return galat('Lampirkan foto bukti.');
+  if (!FILES.length) return galat('Lampirkan foto bukti.');
   if (M.perluKode && !f.kode) return galat('Isi kode lapor.');
-  f.file = { name: FILE.name, type: FILE.type, data: FILE.data };
+  f.files = FILES.map(x => ({ name: x.name, type: x.type, data: x.data }));
   const b = $('#kirim'); b.disabled = true; b.textContent = 'Mengirim…';
   try {
     const r = await call('apiLapor', f);
@@ -362,18 +452,21 @@ $('#kirim').onclick = async () => {
 /** Bagikan foto + teks langsung ke WhatsApp memakai fitur berbagi HP (jika didukung browser) */
 async function siapkanBagiFoto(teks) {
   const btn = $('#waFoto'); btn.hidden = true;
-  if (!FILE || !/^image\//.test(FILE.type) || !navigator.canShare) return;
+  const foto = FILES.filter(x => /^image\//.test(x.type));
+  if (!foto.length || !navigator.canShare) return;
   try {
-    const bin = atob(FILE.data), arr = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-    const file = new File([arr], FILE.name || 'bukti.jpg', { type: FILE.type });
-    if (!navigator.canShare({ files: [file] })) return;
+    const files = foto.map((x, n) => {
+      const bin = atob(x.data), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return new File([arr], x.name || 'bukti-' + (n + 1) + '.jpg', { type: x.type });
+    });
+    if (!navigator.canShare({ files: files })) return;
     btn.hidden = false;
-    btn.onclick = () => navigator.share({ files: [file], text: teks }).catch(() => {});
+    btn.onclick = () => navigator.share({ files: files, text: teks }).catch(() => {});
   } catch (e) { /* fitur berbagi tidak tersedia: cukup tombol teks */ }
 }
 $('#lagi').onclick = () => {
-  FILE = null; $('#file').value = ''; $('#fotoBox').textContent = '📷 Ketuk untuk ambil / pilih foto';
+  FILES = []; $('#file').value = ''; tampilFoto();
   $('#catatan').value = ''; $('#okBox').hidden = true; $('#formBox').hidden = false;
 };
 

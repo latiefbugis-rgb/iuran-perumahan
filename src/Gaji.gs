@@ -131,7 +131,7 @@ function catatKasbon_(nama, nominal, tanggal, ket, file, oleh) {
   const periode = periodeAktif_(s.nama, tanggal);
   const bulanKas = namaBulan_(tanggal);
   const ref = idBaru_('G');
-  const link = file ? arsipkanBukti_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' KASBON ' + s.nama + ' ' + nominal + ' (' + ref + ')') : '';
+  const link = file ? arsipkanSemua_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' KASBON ' + s.nama + ' ' + nominal + ' (' + ref + ')') : '';
   tambahEntriGaji_({ tanggal: tanggal, periode: periode, security: s.nama, jenis: 'KASBON', nominal: nominal, ket: ket, ref: ref, link: link, oleh: oleh });
   catatPengeluaran_(bulanKas, { tanggal: tanggal, keterangan: labelGaji_(s.nama, 'kasbon periode ' + periode + (ket ? ': ' + ket : '')), nominal: nominal, link: link });
   const r = rekapSatu_(s.nama, periode);
@@ -158,7 +158,7 @@ function catatPengembalian_(nama, nominal, tanggal, ket, file, oleh) {
   const periode = periodeAktif_(s.nama, tanggal);
   const bulanKas = namaBulan_(tanggal);
   const ref = idBaru_('G');
-  const link = file ? arsipkanBukti_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' PENGEMBALIAN ' + s.nama + ' ' + nominal + ' (' + ref + ')') : '';
+  const link = file ? arsipkanSemua_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' PENGEMBALIAN ' + s.nama + ' ' + nominal + ' (' + ref + ')') : '';
   tambahEntriGaji_({ tanggal: tanggal, periode: periode, security: s.nama, jenis: 'PENGEMBALIAN', nominal: nominal, ket: ket, ref: ref, link: link, oleh: oleh });
   // uang kembali ke kas -> pengeluaran negatif
   catatPengeluaran_(bulanKas, { tanggal: tanggal, keterangan: labelGaji_(s.nama, 'pengembalian' + (ket ? ': ' + ket : '')), nominal: -nominal, link: link });
@@ -185,7 +185,7 @@ function lunasiGaji_(nama, periode, nominal, tanggal, file, oleh) {
   tanggal = tanggal || new Date();
   const bulanKas = namaBulan_(tanggal);
   const ref = idBaru_('G');
-  const link = file ? arsipkanBukti_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' GAJI ' + s.nama + ' ' + periode + ' ' + nominal + ' (' + ref + ')') : '';
+  const link = file ? arsipkanSemua_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' GAJI ' + s.nama + ' ' + periode + ' ' + nominal + ' (' + ref + ')') : '';
   tambahEntriGaji_({ tanggal: tanggal, periode: periode, security: s.nama, jenis: 'PELUNASAN', nominal: nominal, ket: 'Pelunasan gaji ' + periode, ref: ref, link: link, oleh: oleh });
   if (nominal > 0) catatPengeluaran_(bulanKas, { tanggal: tanggal, keterangan: labelGaji_(s.nama, 'pelunasan periode ' + periode), nominal: nominal, link: link });
 
@@ -238,10 +238,12 @@ function apiGaji(key, periode) {
   return { periode: periode, tanggalGajian: tanggalGajian_(), list: rekapGaji_(periode).map(r => Object.assign(r, { slip: linkWA_(r.wa, teksSlipGaji_(r)) })) };
 }
 
+/** Simpan foto (satu atau beberapa); kembalikan objek {getId, getUrl} gabungan, atau null */
 function simpanFileOpsional_(f, label) {
-  if (!f || !f.data) return null;
-  const blob = Utilities.newBlob(Utilities.base64Decode(f.data), f.type || 'image/jpeg', f.name || 'bukti.jpg');
-  return simpanBuktiSementara_(blob, label);
+  const files = daftarFileMasuk_(f || {});
+  if (!files.length) return null;
+  const s = simpanBanyak_(files, label);
+  return { getId: () => s.ids, getUrl: () => s.links };
 }
 
 /** f = {aksi:'KASBON'|'PENGEMBALIAN'|'PELUNASAN', nama, periode, nominal, tanggal, ket, file} */
@@ -249,7 +251,7 @@ function apiGajiAksi(key, f) {
   cekKey_(key);
   const hasil = denganKunci_(() => {
     const tgl = tanggalDari_(f.tanggal) || new Date();
-    const file = simpanFileOpsional_(f.file, f.aksi + ' ' + f.nama);
+    const file = simpanFileOpsional_(f, f.aksi + ' ' + f.nama);
     if (f.aksi === 'KASBON') return catatKasbon_(f.nama, f.nominal, tgl, f.ket, file, 'Bendahara (dashboard)');
     if (f.aksi === 'PENGEMBALIAN') return catatPengembalian_(f.nama, f.nominal, tgl, f.ket, file, 'Bendahara (dashboard)');
     if (f.aksi === 'PELUNASAN') return lunasiGaji_(f.nama, f.periode, f.nominal, tgl, file, 'Bendahara (dashboard)');

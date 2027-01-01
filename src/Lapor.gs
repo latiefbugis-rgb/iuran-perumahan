@@ -62,10 +62,13 @@ function apiLapor(f) {
   if (!b || Math.abs((b.y * 12 + b.m) - (now.y * 12 + now.m)) > 12) throw new Error('Bulan iuran tidak valid.');
   const wa = f.wa ? normWA_(f.wa) : '';
   if (wa && !/^62\d{8,13}$/.test(wa)) throw new Error('Nomor WhatsApp tidak valid (contoh: 08123456789).');
-  if (!f.file || !f.file.data) throw new Error('Foto bukti wajib dilampirkan.');
-  const type = String(f.file.type || '');
-  if (!/^image\//.test(type) && type !== 'application/pdf') throw new Error('Bukti harus berupa foto atau PDF.');
-  if (String(f.file.data).length * 0.75 > BATAS_FILE_BYTES) throw new Error('Ukuran file terlalu besar (maks 8 MB).');
+  const files = daftarFileMasuk_(f);
+  if (!files.length) throw new Error('Foto bukti wajib dilampirkan.');
+  files.forEach(x => {
+    const type = String(x.type || '');
+    if (!/^image\//.test(type) && type !== 'application/pdf') throw new Error('Bukti harus berupa foto atau PDF.');
+    if (String(x.data).length * 0.75 > BATAS_FILE_BYTES) throw new Error('Ukuran file terlalu besar (maks 8 MB per foto).');
+  });
 
   // Batas laporan untuk mencegah spam: 5/jam per rumah, 120/jam total
   const cache = CacheService.getScriptCache();
@@ -83,19 +86,18 @@ function apiLapor(f) {
 
   return denganKunci_(() => {
     const id = idBaru_('M');
-    const blob = Utilities.newBlob(Utilities.base64Decode(f.file.data), type, String(f.file.name || 'bukti').slice(0, 80));
-    const file = simpanBuktiSementara_(blob, id + ' ' + w.rumah + ' ' + metode + ' ' + nominal);
+    const simpan = simpanBanyak_(files, id + ' ' + w.rumah + ' ' + metode + ' ' + nominal);
     tambahAntrian_({
       id: id, jenis: 'MASUK', metode: metode, rumah: w.rumah, nominal: nominal, bulan: bulan,
       ket: catatan, pengirim: wa, namaPengirim: namaPelapor, chatId: '',
-      fileId: file.getId(), link: file.getUrl(), pemegang: pemegang, tunai: tunai, jumlahBulan: jumlahBulan,
+      fileId: simpan.ids, link: simpan.links, pemegang: pemegang, tunai: tunai, jumlahBulan: jumlahBulan,
     });
 
     if (yes_(setting_('Notifikasi Bendahara Instan', 'YA'))) {
       const teks = '🔔 Laporan baru *' + id + '*\n' + w.rumah + ' – ' + w.nama + '\n' +
         rupiah_(nominal) + ' via ' + metode + ' (' + bulan + (jumlahBulan > 1 ? ' + ' + (jumlahBulan - 1) + ' bulan berikutnya' : '') + ')\nDilaporkan: ' + namaPelapor +
         (wa ? ' (' + wa + ')' : '') + (catatan ? '\nCatatan: ' + catatan : '') +
-        '\nBukti: ' + file.getUrl() + '\n\nCek mutasi rekening/kas, lalu verifikasi di dashboard.';
+        '\nBukti: ' + pecahId_(simpan.links).join(' ') + '\n\nCek mutasi rekening/kas, lalu verifikasi di dashboard.';
       emailKeBendahara_('Laporan baru ' + id + ' – ' + w.rumah + ' ' + rupiah_(nominal), [{ teks: teks }]);
       if (waAktif_()) kirimKeBendahara_(teks + '\nAtau balas: *OK ' + id + '* / *TOLAK ' + id + ' <alasan>*');
     }

@@ -14,6 +14,7 @@ const RPC_ = {
   apiLapor: (...a) => apiLapor(...a),
   apiCekStatus: (...a) => apiCekStatus(...a),
   apiKasPublik: (...a) => apiKasPublik(...a),
+  apiRekapTahun: (...a) => apiRekapTahun(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),
   apiRingkasan: (...a) => apiRingkasan(...a),
@@ -139,4 +140,68 @@ function bagikanBuktiLama_() {
     }
   }
   return n;
+}
+
+/**
+ * Rekap setahun untuk halaman Kas warga: status tiap rumah per bulan.
+ * L = lunas (bayar di bulan itu), M = lunas di muka, B = belum bayar,
+ * '' = belum ada data (bulan yang akan datang / sebelum aplikasi dipakai).
+ * Tidak memuat nomor WA; nama hanya jika "Tampilkan Nama Warga" = YA.
+ */
+function apiRekapTahun(tahun) {
+  if (!yes_(setting_('Halaman Kas Warga', 'YA'))) return { nonaktif: true };
+  const ini = parseBulan_(namaBulan_()), idxIni = ini.y * 12 + ini.m;
+  const daftar = daftarSheetBulan_();
+  const daftarTahun = daftar.map(n => parseBulan_(n).y).concat([ini.y])
+    .filter((y, i, a) => a.indexOf(y) === i).sort((a, b) => b - a);
+  tahun = Number(tahun);
+  if (daftarTahun.indexOf(tahun) < 0) tahun = ini.y;
+
+  const cache = CacheService.getScriptCache();
+  const ck = 'rekap_' + tahun;
+  const c = cache.get(ck);
+  if (c) return JSON.parse(c);
+
+  const M = APP.M;
+  const tampilNama = yes_(setting_('Tampilkan Nama Warga', 'TIDAK'));
+  const baris = {};
+  const ambil = (rumah, nama) => {
+    const k = rumahKey_(rumah);
+    if (!baris[k]) baris[k] = { rumah: String(rumah).trim(), nama: tampilNama ? String(nama || '') : '', s: ['', '', '', '', '', '', '', '', '', '', '', ''] };
+    return baris[k];
+  };
+  daftarWarga_().filter(w => w.aktif).forEach(w => ambil(w.rumah, w.nama));
+
+  const adaData = [];
+  for (let m = 0; m < 12; m++) {
+    const bulan = APP.BULAN[m] + ' ' + tahun, idx = tahun * 12 + m, lewat = idx <= idxIni;
+    const sh = getSS_().getSheetByName(bulan);
+    const dibayar = {};
+    if (sh) {
+      const last = barisTerakhir_(sh, M.C_RUMAH);
+      if (last >= M.FIRST) {
+        sh.getRange(M.FIRST, 1, last - M.FIRST + 1, M.C_NOM).getValues().forEach(r => {
+          if (!String(r[M.C_RUMAH - 1]).trim()) return;
+          const b = ambil(r[M.C_RUMAH - 1], r[M.C_NAMA - 1]);
+          dibayar[rumahKey_(b.rumah)] = Number(r[M.C_NOM - 1]) > 0;
+        });
+      }
+    }
+    adaData.push(!!sh && lewat);
+    Object.keys(baris).forEach(k => {
+      const b = baris[k];
+      if (dibayar[k]) b.s[m] = 'L';
+      else if (dimukaUntuk_(b.rumah, bulan)) b.s[m] = 'M';
+      else if (sh && lewat) b.s[m] = 'B';
+    });
+  }
+  const rumah = Object.keys(baris).map(k => baris[k]).sort((a, b) => bandingRumah_(a.rumah, b.rumah));
+  const hasil = {
+    nama: String(setting_('Nama Perumahan', '')), tahun: tahun, daftarTahun: daftarTahun, tampilNama: tampilNama,
+    bulanIni: ini.y === tahun ? ini.m : -1, adaData: adaData, rumah: rumah,
+    lunasPerBulan: adaData.map((x, m) => rumah.filter(r => r.s[m] === 'L' || r.s[m] === 'M').length),
+    diperbarui: fmtTgl_(new Date(), 'dd/MM/yyyy HH:mm'),
+  };
+  try { cache.put(ck, JSON.stringify(hasil), 120); } catch (e) { /* data terlalu besar untuk cache */ }
+  return hasil;
 }

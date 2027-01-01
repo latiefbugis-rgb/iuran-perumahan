@@ -59,6 +59,36 @@ function catatDimuka_(rumah, bulan, jumlahBulan, nominal, tanggal, ref) {
   shDimuka_().appendRow([txt_(rumah), txt_(dari), txt_(sampai), Number(nominal) || 0, tanggal || new Date(),
     'Dibayar ' + n + ' bulan sekaligus (' + bulan + ' s/d ' + sampai + ')', ref || '']);
   _dimukaCache = null;
+  // Tandai sheet bulan yang sudah ada; sheet yang dibuat nanti ditandai saat dibuat
+  for (let i = idxBulan_(dari); i <= idxBulan_(sampai); i++) tandaiDimuka_(teksIdx_(i));
   CacheService.getScriptCache().remove('kas_' + bulan.replace(/\s+/g, '_'));
   return sampai;
+}
+
+/**
+ * Tulis "LUNAS DI MUKA s/d <bulan>" di kolom Metode sheet bulanan untuk rumah
+ * yang belum ada pembayaran di bulan itu tetapi sudah dibayar di muka.
+ * Kolom Nominal tetap kosong sehingga total pemasukan tidak berubah.
+ */
+function tandaiDimuka_(bulan) {
+  const sh = getSS_().getSheetByName(bulan);
+  if (!sh || idxBulan_(bulan) === null) return 0;
+  const M = APP.M, last = barisTerakhir_(sh, M.C_RUMAH);
+  if (last < M.FIRST) return 0;
+  const n = last - M.FIRST + 1;
+  const rumah = sh.getRange(M.FIRST, M.C_RUMAH, n, 1).getValues();
+  const v = sh.getRange(M.FIRST, M.C_NOM, n, 2).getValues();
+  let jumlah = 0, ubah = false;
+  const out = v.map((r, i) => {
+    let met = String(r[1] || '');
+    if (!(Number(r[0]) > 0)) {
+      const d = dimukaUntuk_(rumah[i][0], bulan);
+      const tanda = d ? 'LUNAS DI MUKA s/d ' + d.sampaiTeks : '';
+      if (d) jumlah++;
+      if (met !== tanda && (tanda || /^LUNAS DI MUKA/.test(met))) { met = tanda; ubah = true; }
+    }
+    return [met];
+  });
+  if (ubah) sh.getRange(M.FIRST, M.C_METODE, n, 1).setValues(out);
+  return jumlah;
 }

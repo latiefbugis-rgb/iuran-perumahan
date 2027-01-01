@@ -109,6 +109,7 @@ function pastikanSheetBulan_(nama) {
     sh.getRange(M.FIRST, 1, warga.length, 5).setValues(warga.map((w, i) => [i + 1, w.nama, w.rumah, w.wa, w.pj]));
   }
   tulisAkumulasi_(sh);
+  tandaiDimuka_(nama);
 
   sh.setFrozenRows(M.HDR);
   sh.setColumnWidth(2, 170); sh.setColumnWidth(4, 120); sh.setColumnWidth(5, 120);
@@ -178,6 +179,7 @@ function sinkronWarga_(nama) {
     tambah++;
   });
   urutkanPemasukan_(sh);
+  tandaiDimuka_(nama);
   SpreadsheetApp.flush();
   return tambah;
 }
@@ -220,11 +222,12 @@ function catatPemasukan_(bulan, d) {
   const cur = sh.getRange(row, M.C_TGL, 1, 3).getValues()[0];
   const nominal = (Number(cur[1]) || 0) + Number(d.nominal || 0);
   let metode = String(cur[2] || '').trim();
+  if (/^LUNAS DI MUKA/.test(metode)) metode = '';
   if (!metode) metode = d.metode;
   else if (metode.indexOf(d.metode) < 0) metode += ' + ' + d.metode;
   sh.getRange(row, M.C_TGL, 1, 3).setValues([[d.tanggal, nominal, metode]]);
   const cell = sh.getRange(row, M.C_LINK);
-  setLinks_(cell, ambilLinks_(cell).concat(d.link ? [d.link] : []));
+  setLinks_(cell, ambilLinks_(cell).concat(pecahId_(d.link)));
   SpreadsheetApp.flush();
   return { row: row, total: nominal };
 }
@@ -234,7 +237,7 @@ function catatPengeluaran_(bulan, d) {
   const sh = pastikanSheetBulan_(bulan);
   const row = barisTerakhir_(sh, M.E_KET) + 1;
   sh.getRange(row, M.E_NO, 1, 4).setValues([[row - M.FIRST + 1, d.tanggal, d.keterangan, Number(d.nominal)]]);
-  setLinks_(sh.getRange(row, M.E_LINK), d.link ? [d.link] : []);
+  setLinks_(sh.getRange(row, M.E_LINK), pecahId_(d.link));
   SpreadsheetApp.flush();
   return { row: row };
 }

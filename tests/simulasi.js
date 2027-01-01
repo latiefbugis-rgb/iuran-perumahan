@@ -387,4 +387,8 @@ post({ sender: '6281234567890', message: 'OK ' + tungguGw[1].split(' ')[0], inbo
 eq('gateway: OK via WA + terima kasih otomatis', sent.some(s => s.target === '6281211110010' && s.message.startsWith('Terima kasih')), true);
 eq('gateway: tombol WA manual tidak diperlukan', run(`tombolSesudah_('${tungguGw[1].split(' ')[0]}')`), []);
 
+// Sel periode yang terbaca sebagai tanggal oleh Sheets (mis. "Desember 2026") tetap dikenali
+run(`shGaji_().appendRow([new Date(2027, 4, 6), new Date(2027, 4, 1), 'Pak Budi', 'PELUNASAN', 2500000, 'impor', 'IMPOR', '', 'Impor'])`);
+eq('periode berupa sel tanggal tetap dihitung lunas', run(`sudahLunas_('Pak Budi', 'mei 2027')`), true);
+eq('periode kasbon baru ditulis sebagai teks', run(`(() => { catatKasbon_('Pak Joko', 1000, new Date(2027, 5, 2), 'uji', null, 'uji'); const r = shGaji_().getLastRow(); return shGaji_().getRange(r, 2).getValue(); })()`), 'juni 2027');
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

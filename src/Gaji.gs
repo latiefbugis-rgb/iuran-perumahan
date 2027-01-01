@@ -56,13 +56,13 @@ function entriGaji_() {
   return sh.getRange(2, 1, last - 1, KOL_GAJI.length).getValues()
     .filter(r => r[2])
     .map(r => ({
-      tanggal: r[0], periode: String(r[1]).toLowerCase(), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
+      tanggal: r[0], periode: r[1] instanceof Date ? namaBulan_(r[1]) : String(r[1]).toLowerCase().trim(), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
       nominal: Number(r[4]) || 0, ket: String(r[5]), ref: String(r[6]), link: String(r[7]),
     }));
 }
 
 function tambahEntriGaji_(e) {
-  shGaji_().appendRow([e.tanggal || new Date(), e.periode, e.security, e.jenis, Number(e.nominal) || 0,
+  shGaji_().appendRow([e.tanggal || new Date(), txt_(e.periode), e.security, e.jenis, Number(e.nominal) || 0,
     e.ket || '', e.ref || '', e.link || '', e.oleh || 'Bendahara']);
 }
 

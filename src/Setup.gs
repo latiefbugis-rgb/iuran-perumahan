@@ -38,10 +38,10 @@ function setupAwal() {
     ['Contoh Warga 2', 'A1-02', '6281200000012', 'Pak Budi', '', 'AKTIF', ''],
     ['Contoh Warga 3', 'B2-10', '6281200000013', 'Pak Joko', 200000, 'AKTIF', 'nominal khusus'],
   ], [2, 3], [180, 90, 140, 120, 110, 90, 200]);
-  buatSheet_(ss, APP.SH.SECURITY, ['Nama Security', 'WhatsApp', 'Gaji Pokok'], [
-    ['Pak Budi', '6281200000001', 2500000], ['Pak Joko', '6281200000002', 2500000],
-  ], [2], [160, 160, 130]);
-  lengkapiHeader_(ss.getSheetByName(APP.SH.SECURITY), ['Nama Security', 'WhatsApp', 'Gaji Pokok']);
+  buatSheet_(ss, APP.SH.SECURITY, ['Nama Security', 'WhatsApp', 'Gaji Pokok', 'Jabatan'], [
+    ['Pak Budi', '6281200000001', 2500000, 'Security'], ['Pak Joko', '6281200000002', 2500000, 'Security'],
+  ], [2], [160, 160, 130, 150]);
+  lengkapiHeader_(ss.getSheetByName(APP.SH.SECURITY), ['Nama Security', 'WhatsApp', 'Gaji Pokok', 'Jabatan']);
   buatSheet_(ss, APP.SH.RUTIN, ['Keterangan', 'Nominal', 'Catatan'], [
     ['Gaji petugas kebersihan', 1500000, ''],
     ['Iuran kebersihan kelurahan', 300000, ''],

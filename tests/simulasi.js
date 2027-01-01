@@ -391,4 +391,29 @@ eq('gateway: tombol WA manual tidak diperlukan', run(`tombolSesudah_('${tungguGw
 run(`shGaji_().appendRow([new Date(2027, 4, 6), new Date(2027, 4, 1), 'Pak Budi', 'PELUNASAN', 2500000, 'impor', 'IMPOR', '', 'Impor'])`);
 eq('periode berupa sel tanggal tetap dihitung lunas', run(`sudahLunas_('Pak Budi', 'mei 2027')`), true);
 eq('periode kasbon baru ditulis sebagai teks', run(`(() => { catatKasbon_('Pak Joko', 1000, new Date(2027, 5, 2), 'uji', null, 'uji'); const r = shGaji_().getLastRow(); return shGaji_().getRange(r, 2).getValue(); })()`), 'juni 2027');
+// Tagihan per rumah
+setTanggal(2027, 2, 10);
+{
+  const tg = run(`apiTunggakan('adm')`);
+  const konsisten = tg.list.every(x => x.totalTagihan === x.bulanBelum.length * x.iuran && x.bulanBelum.length > 0);
+  eq('apiTunggakan: total = jumlah bulan belum × iuran, terbanyak di atas', [konsisten, tg.list.every((x, i) => !i || tg.list[i - 1].totalTagihan >= x.totalTagihan)], [true, true]);
+  eq('apiTunggakan: tidak memuat rumah tanpa tagihan', tg.total === tg.list.reduce((s, x) => s + x.totalTagihan, 0), true);
+  const x = tg.list.find(t => t.wa);
+  eq('apiTunggakan: pesan WA berisi rincian bulan & total', x ? decodeURIComponent(x.wa).includes('Total: ') && x.bulanBelum.every(b => decodeURIComponent(x.wa).includes(b)) : 'tak ada WA', true);
+  const rumahT = tg.list[0] ? tg.list[0].rumah : 'A1-01';
+  const cs = run(`apiCekStatus('${rumahT}')`);
+  eq('cek status: memuat riwayat & tagihan yang sama dengan daftar bendahara', [Array.isArray(cs.tagihan.riwayat), cs.tagihan.totalTagihan], [true, tg.list[0] ? tg.list[0].totalTagihan : 0]);
+  eq('cek status: tidak memuat nomor WA', JSON.stringify(cs.tagihan).includes('62812'), false);
+  eq('riwayat: bulan terbaru di atas, tidak melewati bulan ini', cs.tagihan.riwayat.length ? cs.tagihan.riwayat[0].bulan === 'februari 2027' || run(`idxBulan_('${cs.tagihan.riwayat[0].bulan}') <= idxBulan_('februari 2027')`) : true, true);
+}
+{
+  const t = run(`tagihanRumah_({ key: 'x', rumah: 'X-1', nominal: 100 }, { bulanIni: 'maret 2027', bulanList: ['januari 2027', 'februari 2027', 'maret 2027'],
+    data: { x: { 'januari 2027': { nominal: 0 }, 'februari 2027': { nominal: 100, tgl: '02/02/2027', metode: 'CASH' }, 'maret 2027': { nominal: 0 } } } })`);
+  eq('tagihan: tunggakan Januari + bulan ini Maret = 2 × iuran', [t.tunggakan, t.belumBulanIni, t.totalTunggakan, t.totalTagihan, t.riwayat.map(r => r.status).join('')], [['januari 2027'], true, 100, 200, 'BLB']);
+}
+// Jabatan: petugas kebersihan dicatat dengan label sesuai jabatan
+run(`getSS_().getSheetByName(APP.SH.SECURITY).appendRow(['Dg. Juma', '', 1150000, 'Petugas Kebersihan'])`);
+eq('label gaji mengikuti jabatan', run(`labelGaji_('Dg. Juma', 'kasbon')`), 'Gaji petugas kebersihan Dg. Juma (kasbon)');
+eq('jabatan kosong = security', run(`labelGaji_('Pak Budi', 'x')`), 'Gaji security Pak Budi (x)');
+ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

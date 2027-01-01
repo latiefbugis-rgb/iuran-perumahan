@@ -209,9 +209,9 @@ function cariWarga_(rumah) {
 function daftarSecurity_() {
   const sh = getSS_().getSheetByName(APP.SH.SECURITY);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues()
     .filter(r => String(r[0]).trim())
-    .map(r => ({ nama: String(r[0]).trim(), wa: normWA_(r[1]), gaji: Number(r[2]) || 0 }));
+    .map(r => ({ nama: String(r[0]).trim(), wa: normWA_(r[1]), gaji: Number(r[2]) || 0, jabatan: String(r[3] || '').trim() || 'Security' }));
 }
 
 function nomorBendahara_() {

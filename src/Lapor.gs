@@ -120,6 +120,7 @@ function apiCekStatus(rumah) {
     rumah: w.rumah, bulan: bulan, iuran: w.nominal,
     sudah: !!s || !!dm, dimuka: dm ? dm.sampaiTeks : '', nominal: s ? s.nominal : 0, tgl: s ? s.tgl : '', metode: s ? s.metode : '',
     menunggu: menunggu,
+    tagihan: tagihanRumah_(w, riwayatSemua_()),
   };
 }
 

@@ -15,6 +15,7 @@ const RPC_ = {
   apiCekStatus: (...a) => apiCekStatus(...a),
   apiKasPublik: (...a) => apiKasPublik(...a),
   apiRekapTahun: (...a) => apiRekapTahun(...a),
+  apiTunggakan: (...a) => apiTunggakan(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),
   apiRingkasan: (...a) => apiRingkasan(...a),

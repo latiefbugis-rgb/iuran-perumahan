@@ -111,6 +111,14 @@
   .c.l { background:#e4f1e6; color:var(--green); } .c.m { background:var(--blue-s); color:var(--blue); }
   .c.b { background:#fbe3dd; color:var(--red); } .c.k { color:#cdbfb1; }
   .c.ini { outline:2px solid #f6c39b; }
+  .tagihan { border-radius:20px; padding:18px; margin-top:16px; }
+  .tagihan.ada { background:linear-gradient(135deg,#fde4cc,#f9cfa6); }
+  .tagihan.nol { background:#e4f1e6; color:var(--green); }
+  .tagihan .lbl { font-size:11px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; color:var(--accent-d); }
+  .tagihan.nol .lbl { color:var(--green); }
+  .tagihan .big { font-family:var(--serif); font-size:34px; font-weight:800; line-height:1.1; margin:4px 0; }
+  .tagihan .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .tagihan .chips span { background:rgba(255,255,255,.7); color:var(--red); font-weight:700; font-size:13px; padding:4px 10px; border-radius:999px; }
   .grid tr.blk th { font-family:var(--serif); font-size:13px; font-weight:700; color:var(--ink); padding:12px 2px 2px; }
 </style>
 </head>
@@ -492,6 +500,21 @@ $('#lagi').onclick = () => {
   $('#catatan').value = ''; $('#okBox').hidden = true; $('#formBox').hidden = false;
 };
 
+/** Riwayat & total tagihan satu rumah (tab Cek) */
+function gambarTagihan(t) {
+  const lbl = { L: '<span class="st ok">Lunas</span>', M: '<span class="st dm">Lunas di muka</span>', B: '<span class="st no">Belum bayar</span>' };
+  const ada = t.totalTagihan > 0;
+  return `<div class="tagihan ${ada ? 'ada' : 'nol'}">
+      <div class="lbl">${ada ? 'Total tagihan' : 'Tidak ada tunggakan'}</div>
+      <div class="big">${rp(t.totalTagihan)}</div>
+      ${ada ? `<div class="hint">${t.tunggakan.length ? t.tunggakan.length + ' bulan sebelumnya' : ''}${t.tunggakan.length && t.belumBulanIni ? ' + ' : ''}${t.belumBulanIni ? 'bulan ini' : ''} × ${rp(t.iuran)}</div>
+        <div class="chips">${t.tunggakan.concat(t.belumBulanIni ? [t.bulanIni] : []).map(b => `<span>${esc(b)}</span>`).join('')}</div>` : ''}
+    </div>
+    <h2 class="judul" style="margin-top:20px">Riwayat pembayaran</h2>
+    ${t.riwayat.length ? t.riwayat.map(x => `<div class="row"><div class="ket"><b>${esc(x.bulan)}</b>${x.status === 'L' ? esc([x.tgl, x.metode].filter(Boolean).join(' · ')) : x.status === 'M' ? 's/d ' + esc(x.sampai) : ''}</div>
+      <div style="text-align:right">${lbl[x.status]}${x.status === 'L' ? `<div class="rp">${rp(x.nominal)}</div>` : ''}</div></div>`).join('')
+      : '<p class="hint">Belum ada data.</p>'}`;
+}
 $('#btnCek').onclick = async () => {
   const el = $('#hasilCek'); el.innerHTML = '<p class="hint">Memeriksa…</p>';
   try {
@@ -502,7 +525,8 @@ $('#btnCek').onclick = async () => {
       ? `<div class="status lunas">✅ <b>${esc(s.rumah)}</b> sudah membayar iuran ${esc(s.bulan)}<br>${rp(s.nominal)} · ${esc(s.tgl)} · ${esc(s.metode)}</div>`
       : `<div class="status belum">⏳ <b>${esc(s.rumah)}</b> belum tercatat membayar iuran ${esc(s.bulan)} (${rp(s.iuran)})</div>`) +
       (s.menunggu.length ? '<p><b>Laporan menunggu verifikasi:</b></p><table>' +
-        s.menunggu.map(m => `<tr><td>${esc(m.id)} · ${esc(m.bulan)}<br><span class="hint">${esc(m.waktu)}</span></td><td>${rp(m.nominal)}</td></tr>`).join('') + '</table>' : '');
+        s.menunggu.map(m => `<tr><td>${esc(m.id)} · ${esc(m.bulan)}<br><span class="hint">${esc(m.waktu)}</span></td><td>${rp(m.nominal)}</td></tr>`).join('') + '</table>' : '') +
+      (s.tagihan ? gambarTagihan(s.tagihan) : '');
   } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message)}</div>`; }
 };
 

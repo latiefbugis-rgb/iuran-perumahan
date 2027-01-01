@@ -22,6 +22,7 @@ const RPC_ = {
   apiCekStatus: (...a) => apiCekStatus(...a),
   apiKasPublik: (...a) => apiKasPublik(...a),
   apiRekapTahun: (...a) => apiRekapTahun(...a),
+  apiTunggakan: (...a) => apiTunggakan(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),
   apiRingkasan: (...a) => apiRingkasan(...a),
@@ -723,9 +724,9 @@ function cariWarga_(rumah) {
 function daftarSecurity_() {
   const sh = getSS_().getSheetByName(APP.SH.SECURITY);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues()
+  return sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues()
     .filter(r => String(r[0]).trim())
-    .map(r => ({ nama: String(r[0]).trim(), wa: normWA_(r[1]), gaji: Number(r[2]) || 0 }));
+    .map(r => ({ nama: String(r[0]).trim(), wa: normWA_(r[1]), gaji: Number(r[2]) || 0, jabatan: String(r[3] || '').trim() || 'Security' }));
 }
 
 function nomorBendahara_() {
@@ -1252,7 +1253,10 @@ function rekapSatu_(nama, periode) {
   return r;
 }
 
-function labelGaji_(nama, detail) { return 'Gaji security ' + nama + ' (' + detail + ')'; }
+function labelGaji_(nama, detail) {
+  const s = cariSecurity_(nama);
+  return 'Gaji ' + (s ? s.jabatan : 'Security').toLowerCase() + ' ' + nama + ' (' + detail + ')';
+}
 
 /* ---------------- Pencatatan ---------------- */
 
@@ -1529,6 +1533,7 @@ function apiCekStatus(rumah) {
     rumah: w.rumah, bulan: bulan, iuran: w.nominal,
     sudah: !!s || !!dm, dimuka: dm ? dm.sampaiTeks : '', nominal: s ? s.nominal : 0, tgl: s ? s.tgl : '', metode: s ? s.metode : '',
     menunggu: menunggu,
+    tagihan: tagihanRumah_(w, riwayatSemua_()),
   };
 }
 
@@ -1886,10 +1891,10 @@ function setupAwal() {
     ['Contoh Warga 2', 'A1-02', '6281200000012', 'Pak Budi', '', 'AKTIF', ''],
     ['Contoh Warga 3', 'B2-10', '6281200000013', 'Pak Joko', 200000, 'AKTIF', 'nominal khusus'],
   ], [2, 3], [180, 90, 140, 120, 110, 90, 200]);
-  buatSheet_(ss, APP.SH.SECURITY, ['Nama Security', 'WhatsApp', 'Gaji Pokok'], [
-    ['Pak Budi', '6281200000001', 2500000], ['Pak Joko', '6281200000002', 2500000],
-  ], [2], [160, 160, 130]);
-  lengkapiHeader_(ss.getSheetByName(APP.SH.SECURITY), ['Nama Security', 'WhatsApp', 'Gaji Pokok']);
+  buatSheet_(ss, APP.SH.SECURITY, ['Nama Security', 'WhatsApp', 'Gaji Pokok', 'Jabatan'], [
+    ['Pak Budi', '6281200000001', 2500000, 'Security'], ['Pak Joko', '6281200000002', 2500000, 'Security'],
+  ], [2], [160, 160, 130, 150]);
+  lengkapiHeader_(ss.getSheetByName(APP.SH.SECURITY), ['Nama Security', 'WhatsApp', 'Gaji Pokok', 'Jabatan']);
   buatSheet_(ss, APP.SH.RUTIN, ['Keterangan', 'Nominal', 'Catatan'], [
     ['Gaji petugas kebersihan', 1500000, ''],
     ['Iuran kebersihan kelurahan', 300000, ''],
@@ -2025,6 +2030,80 @@ function menuTesWA() {
   if (!waAktif_()) { ui.alert('Gateway WA belum aktif (token Fonnte kosong).'); return; }
   const ok = nomorBendahara_().map(n => kirimWA_(n, '✅ Tes dari aplikasi iuran ' + setting_('Nama Perumahan', '') + ' berhasil.'));
   ui.alert(ok.length && ok.every(Boolean) ? 'Pesan tes terkirim.' : 'Gagal mengirim. Cek token Fonnte & sheet Log.');
+}
+
+/* ======================= Tagihan.gs ======================= */
+/**
+ * Tagihan & riwayat iuran PER RUMAH, dari semua sheet bulan sampai bulan ini.
+ * - Warga: tab "Cek" menampilkan riwayat rumahnya + total tunggakan (tanpa nomor WA).
+ * - Bendahara: daftar tunggakan semua rumah + tombol WA pengingat berisi rincian bulan.
+ * Bulan dihitung "belum bayar" bila rumah tercatat di sheet bulan itu, nominalnya kosong,
+ * dan tidak lunas di muka. Bulan berjalan dipisahkan dari tunggakan (bulan-bulan sebelumnya).
+ */
+function riwayatSemua_() {
+  const M = APP.M;
+  const ini = parseBulan_(namaBulan_()), idxIni = ini.y * 12 + ini.m;
+  const bulanList = daftarSheetBulan_().filter(n => { const p = parseBulan_(n); return p.y * 12 + p.m <= idxIni; });
+  const data = {};
+  bulanList.forEach(bln => {
+    const sh = getSS_().getSheetByName(bln);
+    const last = barisTerakhir_(sh, M.C_RUMAH);
+    if (last < M.FIRST) return;
+    sh.getRange(M.FIRST, 1, last - M.FIRST + 1, M.C_METODE).getValues().forEach(r => {
+      const k = rumahKey_(r[M.C_RUMAH - 1]);
+      if (!k) return;
+      const d = (data[k] = data[k] || {});
+      const nom = Number(r[M.C_NOM - 1]) || 0;
+      // rumah bisa muncul lebih dari sekali (mis. bayar dua kali); jumlahkan
+      if (d[bln]) { d[bln].nominal += nom; if (nom && !d[bln].tgl) d[bln].tgl = fmtTgl_(r[M.C_TGL - 1]); }
+      else d[bln] = { nominal: nom, tgl: fmtTgl_(r[M.C_TGL - 1]), metode: String(r[M.C_METODE - 1]) };
+    });
+  });
+  return { bulanIni: namaBulan_(), bulanList: bulanList, data: data };
+}
+
+function tagihanRumah_(w, rw) {
+  const riwayat = [];
+  rw.bulanList.forEach(bln => {
+    const d = (rw.data[w.key] || {})[bln];
+    if (d && d.nominal > 0) return riwayat.push({ bulan: bln, status: 'L', nominal: d.nominal, tgl: d.tgl, metode: d.metode });
+    const dm = dimukaUntuk_(w.rumah, bln);
+    if (dm) return riwayat.push({ bulan: bln, status: 'M', sampai: dm.sampaiTeks });
+    if (d) riwayat.push({ bulan: bln, status: 'B', nominal: w.nominal });
+  });
+  const tunggak = riwayat.filter(x => x.status === 'B' && x.bulan !== rw.bulanIni).map(x => x.bulan);
+  const ini = riwayat.find(x => x.bulan === rw.bulanIni);
+  const belumIni = !!ini && ini.status === 'B';
+  return {
+    rumah: w.rumah, iuran: w.nominal, bulanIni: rw.bulanIni,
+    riwayat: riwayat.reverse(), tunggakan: tunggak, totalTunggakan: tunggak.length * w.nominal,
+    belumBulanIni: belumIni, totalTagihan: (tunggak.length + (belumIni ? 1 : 0)) * w.nominal,
+  };
+}
+
+/** Bendahara: semua rumah aktif yang masih punya tagihan, terbanyak di atas */
+function apiTunggakan(key) {
+  cekKey_(key);
+  const rw = riwayatSemua_();
+  const list = daftarWarga_().filter(w => w.aktif).map(w => {
+    const t = tagihanRumah_(w, rw);
+    const bulan = t.tunggakan.concat(t.belumBulanIni ? [t.bulanIni] : []);
+    return Object.assign(t, {
+      nama: w.nama, pj: w.pj, bulanBelum: bulan,
+      wa: w.wa ? linkWA_(w.wa, teksTagihan_(w, t, bulan)) : '',
+    });
+  }).filter(t => t.bulanBelum.length)
+    .sort((a, b) => b.totalTagihan - a.totalTagihan || bandingRumah_(a.rumah, b.rumah));
+  return { bulanIni: rw.bulanIni, list: list, total: list.reduce((s, t) => s + t.totalTagihan, 0) };
+}
+
+function teksTagihan_(w, t, bulan) {
+  return 'Selamat ' + salam_() + ' Bapak/Ibu ' + (w.nama || '') + ' (rumah ' + w.rumah + ') 🙏\n' +
+    'Kami informasikan iuran ' + String(setting_('Nama Perumahan', '')) + ' yang belum tercatat:\n' +
+    bulan.map(b => '• ' + b + ' – ' + rupiah_(w.nominal)).join('\n') + '\n' +
+    '*Total: ' + rupiah_(t.totalTagihan) + '*\n\n' +
+    (setting_('Info Rekening', '') ? 'Transfer ke: ' + setting_('Info Rekening', '') + '\n' : '') +
+    'Jika sudah membayar, mohon abaikan pesan ini. Terima kasih.';
 }
 
 /* ======================= Verifikasi.gs ======================= */

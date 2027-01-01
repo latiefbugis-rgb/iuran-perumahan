@@ -117,7 +117,10 @@ function rekapSatu_(nama, periode) {
   return r;
 }
 
-function labelGaji_(nama, detail) { return 'Gaji security ' + nama + ' (' + detail + ')'; }
+function labelGaji_(nama, detail) {
+  const s = cariSecurity_(nama);
+  return 'Gaji ' + (s ? s.jabatan : 'Security').toLowerCase() + ' ' + nama + ' (' + detail + ')';
+}
 
 /* ---------------- Pencatatan ---------------- */
 

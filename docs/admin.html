@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<script src="config.js?v=202701011105"></script>
+<script src="config.js?v=202701011122"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -225,6 +225,7 @@ async function muatRingkasan() {
       </div>
       ${dm.length ? `<div class="card"><h3>📅 Lunas di muka (${dm.length})</h3><table><tr><th>Rumah</th><th>Nama</th><th>Lunas sampai</th></tr>
           ${dm.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.sampai)}</td></tr>`).join('')}</table></div>` : ''}
+      <div class="card"><h3>🧾 Tagihan per rumah (semua bulan)</h3><div id="tunggakan"><div class="muted">Menghitung…</div></div></div>
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
         ${r.sudah.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>Tgl</th><th>Metode</th><th class="n">Nominal</th></tr>
           ${r.sudah.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.tgl)}</td><td>${esc(b.metode)}</td><td class="n">${rp(b.nominal)}</td></tr>`).join('')}</table>`
@@ -235,7 +236,31 @@ async function muatRingkasan() {
           ${r.keluar.map(k => `<tr><td>${esc(k.tgl)}</td><td>${esc(k.ket)}</td><td class="n">${rp(k.nominal)}</td></tr>`).join('')}</table>`
           : '<div class="muted">Belum ada.</div>'}
       </div>`;
+    muatTunggakan();
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+
+/** Daftar tagihan per rumah (tunggakan bulan-bulan sebelumnya + bulan ini) */
+async function muatTunggakan() {
+  const el = $('#tunggakan');
+  if (!el) return;
+  try {
+    const t = await call('apiTunggakan');
+    window._T = t;
+    const gambar = q => {
+      const l = t.list.filter(x => !q || (x.rumah + ' ' + x.nama + ' ' + x.pj).toLowerCase().includes(q.toLowerCase()));
+      $('#tgList').innerHTML = l.length ? l.map(x => `<div class="li"><div class="t"><b>${esc(x.rumah)}</b> ${esc(x.nama)}
+          <br><span class="muted">${x.bulanBelum.map(esc).join(', ')}${x.pj ? ' · PJ ' + esc(x.pj) : ''}</span></div>
+          <div style="text-align:right"><b>${rp(x.totalTagihan)}</b><br><span class="muted">${x.bulanBelum.length} bulan</span></div>
+          ${tombolWA(x.wa, 'Tagih', 'tagih_' + x.rumah + '_' + new Date().toISOString().slice(0, 10))}</div>`).join('')
+        : '<div class="muted">Tidak ada.</div>';
+    };
+    el.innerHTML = t.list.length
+      ? `<p class="muted" style="margin-top:0">${t.list.length} rumah punya tagihan, total <b>${rp(t.total)}</b> (termasuk ${esc(t.bulanIni)}).</p>
+         <input id="tgCari" placeholder="Cari nomor rumah / nama / PJ"><div id="tgList"></div>`
+      : '<div class="muted">Semua rumah tidak punya tunggakan 🎉</div>';
+    if (t.list.length) { gambar(''); $('#tgCari').oninput = e => gambar(e.target.value); }
+  } catch (e) { el.innerHTML = `<div class="muted">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 
 /* ---------- Antrian verifikasi ---------- */

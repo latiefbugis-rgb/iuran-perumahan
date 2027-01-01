@@ -466,7 +466,7 @@ eq('jabatan kosong = security', run(`labelGaji_('Pak Budi', 'x')`), 'Gaji securi
   eq('perbarui: tidak ada perubahan = tidak menerbitkan versi', [run('perbaruiDariGitHub_(false)').berubah, log.length], [false, 0]);
   ctx.UrlFetchApp.fetch = (url, o) => url.includes('pasang/') ? res(200, berkas[url.match(/pasang\/([^?]+)/)[1]]) : res(403, '{"error":{"message":"Apps Script API has not been used in project"}}');
   let err = ''; try { run('perbaruiDariGitHub_(true)'); } catch (e) { err = e.message; }
-  eq('perbarui: API belum aktif -> pesan petunjuk', /usersettings/.test(err), true);
+  eq('perbarui: API proyek belum aktif -> pesan rinci', /proyek Google Cloud/.test(err), true);
   const man = JSON.parse(berkas['appsscript.json']);
   eq('manifest: izin pembaruan & web app publik', [man.oauthScopes.includes('https://www.googleapis.com/auth/script.projects'), man.oauthScopes.includes('https://www.googleapis.com/auth/script.deployments'), man.webapp.access], [true, true, 'ANYONE_ANONYMOUS']);
   ctx.UrlFetchApp.fetch = asliFetch; ctx.Utilities.computeDigest = asliDigest;

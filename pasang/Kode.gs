@@ -1797,8 +1797,11 @@ function panggilApiSkrip_(metode, jalur, isi) {
   });
   const kode = r.getResponseCode(), teks = r.getContentText();
   if (kode >= 300) {
-    if (/has not been used|is disabled|SERVICE_DISABLED|User has not enabled the Apps Script API/i.test(teks)) {
-      throw new Error('Apps Script API belum aktif. Buka https://script.google.com/home/usersettings lalu aktifkan "Google Apps Script API", kemudian coba lagi.');
+    if (/User has not enabled the Apps Script API/i.test(teks)) {
+      throw new Error('Apps Script API belum aktif. Buka https://script.google.com/home/usersettings lalu aktifkan "Google Apps Script API", tunggu beberapa menit, kemudian coba lagi.');
+    }
+    if (/has not been used in project|SERVICE_DISABLED|is disabled/i.test(teks)) {
+      throw new Error('Apps Script API belum aktif di proyek Google Cloud skrip ini (bukan di setelan akun). Detail: ' + teks.slice(0, 300));
     }
     if (kode === 403) throw new Error('Izin pembaruan belum diberikan. Pastikan appsscript.json sudah diganti, lalu jalankan menu ini sekali dan klik Izinkan.');
     throw new Error('Apps Script API ' + kode + ': ' + teks.slice(0, 300));

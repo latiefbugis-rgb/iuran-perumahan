@@ -113,10 +113,6 @@
   .c.ini { outline:2px solid #f6c39b; }
   .salin { display:block; width:100%; margin-top:14px; padding:11px; border:0; border-radius:999px; background:rgba(255,255,255,.75); color:var(--accent-d); font:inherit; font-weight:800; cursor:pointer; }
   .card:not(.saldo) .salin { background:var(--soft, #fde9d7); }
-  .dua { display:flex; gap:8px; margin-bottom:8px; } .dua select { flex:1; min-width:0; margin:0; }
-  .pjtag { display:inline-block; font-size:11px; color:var(--muted); background:#f6ece1; border-radius:999px; padding:1px 8px; margin-left:2px; }
-  .pjrow { display:flex; justify-content:space-between; gap:10px; align-items:center; padding:10px 0; border-bottom:1px solid var(--line); cursor:pointer; }
-  .pjrow:last-of-type { border-bottom:0; }
   #modeLapor { margin-bottom:12px; }
   .tagihan { border-radius:20px; padding:18px; margin-top:16px; }
   .tagihan.ada { background:linear-gradient(135deg,#fde4cc,#f9cfa6); }
@@ -338,14 +334,7 @@ function salinTeks(teks, btn) {
   cadangan();
   function cadangan() { const ta = document.createElement('textarea'); ta.value = teks; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { prompt('Salin teks ini:', teks); } ta.remove(); }
 }
-let FPJ = '', FMET = '';
 const sudahBayar = r => r.nominal > 0 || !!r.dimuka;
-const caraBayar = r => r.nominal > 0 ? (r.metode === 'CASH' ? 'CASH' : 'TRANSFER') : r.dimuka ? 'DIMUKA' : '';
-function rekapPJ(k) {
-  const g = {};
-  k.rumah.forEach(r => { const p = r.pj || '(tanpa PJ)'; (g[p] = g[p] || { pj: p, total: 0, lunas: 0, belum: [] }).total++; if (sudahBayar(r)) g[p].lunas++; else g[p].belum.push(r.rumah); });
-  return Object.values(g).sort((a, b) => b.belum.length - a.belum.length || a.pj.localeCompare(b.pj));
-}
 function teksKas(k) {
   const lunas = k.rumah.filter(sudahBayar).length, belum = k.rumah.filter(r => !sudahBayar(r));
   const grup = {};
@@ -356,19 +345,11 @@ function teksKas(k) {
     `*Sisa dana : ${rp(k.sisa)}*\n` + (belum.length ? `\nBelum bayar (${belum.length}): ${belum.map(r => r.rumah).join(', ')}\n` : '\nSemua rumah sudah lunas 🎉\n') +
     `\nDetail & foto bukti: ${location.origin + location.pathname}`;
 }
-function teksPJ(k) {
-  return `👮 *Rekap Penagihan per PJ – ${k.bulan}*\n${k.nama}\n\n` + rekapPJ(k).map(p => p.belum.length
-    ? `⏳ *${p.pj}*: ${p.lunas}/${p.total} lunas\n    Belum: ${p.belum.join(', ')}`
-    : `✅ *${p.pj}*: ${p.lunas}/${p.total} – selesai`).join('\n') + `\n\nDetail: ${location.origin + location.pathname}`;
-}
 function gambarKas() {
   const k = KAS, q = ($('#kasCari') || {}).value || '';
   const lunas = k.rumah.filter(sudahBayar).length, total = k.rumah.length;
   const pct = total ? Math.round(lunas * 100 / total) : 0;
-  const pjList = [...new Set(k.rumah.map(r => r.pj).filter(Boolean))].sort();
-  if (FPJ && pjList.indexOf(FPJ) < 0) FPJ = '';
   const list = k.rumah.filter(r => (FILTER === 'semua' || (FILTER === 'lunas') === sudahBayar(r)) &&
-    (!FPJ || r.pj === FPJ) && (!FMET || caraBayar(r) === FMET) &&
     (!q || (r.rumah + ' ' + r.nama).toLowerCase().includes(q.toLowerCase())));
   let blok = '', baris = '';
   list.forEach(r => {
@@ -376,13 +357,10 @@ function gambarKas() {
     if (b !== blok) { baris += `<div class="blok">Blok ${esc(b)}</div>`; blok = b; }
     baris += `<div class="row"><div class="no">${esc(r.rumah)}${r.nama ? `<small>${esc(r.nama)}</small>` : ''}</div>
       <div class="ket">${r.nominal > 0 ? `<span class="st ok">✓ Lunas</span> ${esc(tglPendek(r.tgl))} · ${r.metode === 'CASH' ? 'Tunai' : 'Transfer'}`
-        : r.dimuka ? `<span class="st dm">✓ Lunas di muka</span> s/d ${esc(r.dimuka)}` : '<span class="st no">Belum bayar</span>'}${r.pj && !FPJ ? ` <span class="pjtag">👮 ${esc(r.pj)}</span>` : ''}${gambarBukti(r.bukti)}</div>
+        : r.dimuka ? `<span class="st dm">✓ Lunas di muka</span> s/d ${esc(r.dimuka)}` : '<span class="st no">Belum bayar</span>'}${gambarBukti(r.bukti)}</div>
       <div class="rp">${r.nominal > 0 ? rp(r.nominal) : ''}</div></div>`;
   });
   const keluar = k.keluar.map(x => `<div class="row"><div class="ket"><b>${esc(x.ket)}</b>${esc(tglPendek(x.tgl))}${gambarBukti(x.bukti)}</div><div class="rp">${rp(x.nominal)}</div></div>`).join('');
-  const pjRekap = rekapPJ(k).map(p => `<div class="pjrow" data-pj="${esc(p.pj)}"><div><b>${esc(p.pj)}</b><br><span class="hint">${p.belum.length ? 'Belum: ' + esc(p.belum.join(', ')) : 'Semua rumah lunas'}</span></div>
-      <div style="text-align:right;white-space:nowrap">${p.belum.length ? `<span class="st no">${p.lunas}/${p.total}</span>` : `<span class="st ok">✓ Selesai</span>`}</div></div>`).join('');
-  const nShow = list.length, rpShow = list.reduce((s, r) => s + (r.nominal || 0), 0);
   $('#kasIsi').innerHTML = `
     <div class="card saldo"><div class="lbl">Sisa dana ${esc(k.bulan)}</div><div class="big">${rp(k.sisa)}</div>
       <div class="mini"><div>Dana awal<b>${rp(k.danaAwal)}</b></div><div>Pemasukan<b>${rp(k.pemasukan)}</b></div><div>Pengeluaran<b>${rp(k.pengeluaran)}</b></div></div>
@@ -390,24 +368,14 @@ function gambarKas() {
     <div class="card"><b>${lunas} dari ${total} rumah sudah bayar</b> <span class="hint">(${pct}%)</span>
       <div class="prog"><i style="width:${pct}%"></i></div>
       ${k.menunggu ? `<span class="chip">⏳ ${k.menunggu} laporan sedang diperiksa bendahara</span>` : ''}</div>
-    <div class="card"><b>👮 Rekap per PJ penagihan</b><p class="hint" style="margin:2px 0 6px">Ketuk nama PJ untuk melihat daftar rumahnya.</p>
-      ${pjRekap || '<p class="hint">Belum ada data PJ.</p>'}
-      <button class="salin" id="salinPJ">📋 Salin rekap PJ untuk grup WA</button></div>
     <div class="card" id="kartuWarga"><b>💰 Pembayaran warga</b>
       <div class="filter">${['semua', 'lunas', 'belum'].map(f => `<button data-f="${f}" class="${f === FILTER ? 'on' : ''}">${{ semua: 'Semua', lunas: 'Sudah bayar', belum: 'Belum bayar' }[f]}</button>`).join('')}</div>
-      <div class="dua"><select id="fPJ"><option value="">👮 Semua PJ</option>${pjList.map(p => `<option ${p === FPJ ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
-        <select id="fMet">${[['', '💳 Semua cara'], ['TRANSFER', 'Transfer'], ['CASH', 'Tunai'], ['DIMUKA', 'Lunas di muka']].map(o => `<option value="${o[0]}" ${o[0] === FMET ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></div>
       <input id="kasCari" placeholder="🔍 Cari nomor rumah${k.tampilNama ? ' / nama' : ''}" value="${esc(q)}">
-      ${FPJ || FMET || FILTER !== 'semua' ? `<p class="hint">${nShow} rumah${rpShow ? ' · total ' + rp(rpShow) : ''}</p>` : ''}
       ${baris || '<p class="hint">Tidak ada data.</p>'}</div>
     <div class="card"><b>🧾 Pengeluaran</b>${keluar || '<p class="hint">Belum ada pengeluaran bulan ini.</p>'}</div>
     <div class="foot">Diperbarui ${esc(k.diperbarui)} · ketuk foto untuk memperbesar</div>`;
   document.querySelectorAll('#kasIsi .filter button').forEach(b => b.onclick = () => { FILTER = b.dataset.f; gambarKas(); });
-  $('#fPJ').onchange = e => { FPJ = e.target.value; gambarKas(); };
-  $('#fMet').onchange = e => { FMET = e.target.value; gambarKas(); };
-  document.querySelectorAll('.pjrow').forEach(x => x.onclick = () => { FPJ = x.dataset.pj === '(tanpa PJ)' ? '' : x.dataset.pj; FILTER = 'semua'; gambarKas(); $('#kartuWarga').scrollIntoView({ behavior: 'smooth' }); });
   $('#salinKas').onclick = e => salinTeks(teksKas(k), e.target);
-  $('#salinPJ').onclick = e => salinTeks(teksPJ(k), e.target);
   const cari = $('#kasCari');
   cari.oninput = () => { const pos = cari.selectionStart; gambarKas(); const c = $('#kasCari'); c.focus(); c.setSelectionRange(pos, pos); };
 }

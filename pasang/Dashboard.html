@@ -345,6 +345,19 @@ async function muatGaji() {
       }).join('');
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
 }
+const BLN_ID = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+/** Pilihan periode gaji: periode aktif + 2 bulan berikutnya */
+function opsiPeriode(aktif) {
+  const m = String(aktif || '').toLowerCase().match(/^(\S+)\s+(\d{4})$/);
+  let i = m ? BLN_ID.indexOf(m[1]) : -1, y = m ? Number(m[2]) : new Date().getFullYear();
+  if (i < 0) { const d = new Date(); i = d.getMonth(); y = d.getFullYear(); }
+  let s = '';
+  for (let k = 0; k < 3; k++) {
+    const nm = BLN_ID[(i + k) % 12] + ' ' + (y + Math.floor((i + k) / 12));
+    s += `<option value="${nm}">${nm}${k === 0 ? ' (otomatis)' : ''}</option>`;
+  }
+  return s;
+}
 function formGaji(i, aksi) {
   const r = _G.list[i];
   const judul = { KASBON: 'Kasbon baru', PELUNASAN: 'Bayar sisa gaji periode ' + r.periode, PENGEMBALIAN: 'Pengembalian uang dari security' }[aksi];
@@ -357,12 +370,15 @@ function formGaji(i, aksi) {
     </div>
     ${aksi === 'PELUNASAN' ? `<p class="muted" style="margin:6px 0 0">Jika dibayar kurang/lebih dari sisa, selisihnya otomatis dibawa ke gaji bulan berikutnya.</p>`
       : `<label>Keterangan</label><input id="gK" placeholder="${aksi === 'KASBON' ? 'mis. keperluan sekolah anak' : 'mis. kelebihan ambil iuran tunai'}">`}
+    ${aksi === 'KASBON' ? `<label>Potong dari gaji bulan</label><select id="gP">${opsiPeriode(r.periode)}</select>
+      <p class="muted" style="margin:4px 0 0">Tanggal = kapan uang diberikan (tercatat sebagai pengeluaran bulan itu). Periode = gaji bulan mana yang dipotong. Contoh: diambil 20 Desember untuk gaji Januari → tanggal 20/12, periode januari.</p>` : ''}
     <label>Foto bukti (opsional, maks 5)</label><input id="gF" type="file" accept="image/*,application/pdf" multiple>
     <div class="btns"><button class="b pri" id="gS">Simpan</button><button class="b" onclick="this.closest('.after').remove()">Batal</button></div>
   </div>`;
   $('#gS').onclick = async () => {
     const f = { aksi, nama: r.nama, periode: r.periode, nominal: $('#gN').value === '' ? '' : Number($('#gN').value),
       tanggal: $('#gT').value, ket: $('#gK') ? $('#gK').value.trim() : '' };
+    if (aksi === 'KASBON') f.periode = $('#gP').value;
     if (aksi !== 'PELUNASAN' && !(f.nominal > 0)) return toast('Nominal belum diisi.', true);
     if (aksi === 'PELUNASAN' && !confirm('Lunasi gaji ' + r.nama + ' periode ' + r.periode + ' sebesar ' + rp(f.nominal === '' ? Math.max(0, r.sisa) : f.nominal) + '?')) return;
     $('#gS').disabled = true;

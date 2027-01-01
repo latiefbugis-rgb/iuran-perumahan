@@ -1257,13 +1257,21 @@ function labelGaji_(nama, detail) { return 'Gaji security ' + nama + ' (' + deta
 /* ---------------- Pencatatan ---------------- */
 
 /** Kasbon dari bendahara. Bukti foto opsional (fileId sudah tersimpan sementara). */
-function catatKasbon_(nama, nominal, tanggal, ket, file, oleh) {
+function catatKasbon_(nama, nominal, tanggal, ket, file, oleh, periodePilih) {
   const s = cariSecurity_(nama);
   if (!s) throw new Error('Security tidak terdaftar.');
   nominal = Math.round(Number(nominal));
   if (!(nominal > 0)) throw new Error('Nominal kasbon belum diisi.');
   tanggal = tanggal || new Date();
-  const periode = periodeAktif_(s.nama, tanggal);
+  // Periode gaji yang dipotong: otomatis, atau dipilih bendahara (mis. gaji januari diambil di bulan desember)
+  let periode = periodeAktif_(s.nama, tanggal);
+  if (periodePilih && String(periodePilih).trim()) {
+    const p = String(periodePilih).trim().toLowerCase();
+    if (idxBulan_(p) == null) throw new Error('Periode gaji "' + periodePilih + '" tidak dikenal.');
+    if (idxBulan_(p) < idxBulan_(namaBulan_(tanggal))) throw new Error('Kasbon tidak bisa dipotong dari gaji bulan sebelum tanggal kasbon.');
+    if (sudahLunas_(s.nama, p)) throw new Error('Gaji ' + s.nama + ' periode ' + p + ' sudah lunas. Pilih periode berikutnya.');
+    periode = p;
+  }
   const bulanKas = namaBulan_(tanggal);
   const ref = idBaru_('G');
   const link = file ? arsipkanSemua_(file.getId(), bulanKas, fmtTgl_(tanggal, 'yyyy-MM-dd') + ' KASBON ' + s.nama + ' ' + nominal + ' (' + ref + ')') : '';
@@ -1387,7 +1395,7 @@ function apiGajiAksi(key, f) {
   const hasil = denganKunci_(() => {
     const tgl = tanggalDari_(f.tanggal) || new Date();
     const file = simpanFileOpsional_(f, f.aksi + ' ' + f.nama);
-    if (f.aksi === 'KASBON') return catatKasbon_(f.nama, f.nominal, tgl, f.ket, file, 'Bendahara (dashboard)');
+    if (f.aksi === 'KASBON') return catatKasbon_(f.nama, f.nominal, tgl, f.ket, file, 'Bendahara (dashboard)', f.periode);
     if (f.aksi === 'PENGEMBALIAN') return catatPengembalian_(f.nama, f.nominal, tgl, f.ket, file, 'Bendahara (dashboard)');
     if (f.aksi === 'PELUNASAN') return lunasiGaji_(f.nama, f.periode, f.nominal, tgl, file, 'Bendahara (dashboard)');
     throw new Error('Aksi tidak dikenal.');

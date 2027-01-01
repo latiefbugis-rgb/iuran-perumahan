@@ -272,6 +272,14 @@ eq('apiGaji: link slip WA', gj.list[0].slip.startsWith('https://wa.me/6281200000
 eq('slip gaji memuat potongan', decodeURIComponent(gj.list[1].slip).includes('Potongan bulan lalu'), true);
 eq('laporan kas: baris gaji digabung per security (termasuk kasbon 20 Jan untuk periode Feb)', run(`teksRingkasan_(ringkasanPasti_('${jan}'))`).includes('Gaji security Pak Budi Rp2.750.000'), true);
 eq('pencairan: memuat sisa gaji security', run(`teksPencairan_('${feb}')`).includes('Sisa gaji security dibayar tgl 6'), true);
+// Kasbon gaji bulan depan yang diambil lebih awal (mis. gaji Maret diambil awal Februari)
+const mar = 'maret 2027';
+const nKeluarF = ss.getSheetByName(feb).getLastRow();
+const km = aksiGaji({ aksi: 'KASBON', nama: 'Pak Joko', nominal: 500000, tanggal: '2027-02-03', periode: mar, ket: 'gaji maret diambil awal' });
+eq('kasbon periode pilihan: dipotong dari gaji Maret, bukan Februari', [km.pesan.includes('periode maret 2027'), rekap('Pak Joko', mar).kasbon, rekap('Pak Joko', feb).sisa], [true, 500000, 2200000]);
+eq('kasbon periode pilihan: uang keluar tercatat di sheet Februari', ss.getSheetByName(feb).getLastRow() >= nKeluarF && run(`ringkasanPasti_('${feb}')`).keluar.some(k => /kasbon periode maret 2027/.test(k.keterangan || k.ket || '')), true);
+eq('kasbon periode pilihan: bulan sebelum tanggal kasbon ditolak', errMsg(() => aksiGaji({ aksi: 'KASBON', nama: 'Pak Joko', nominal: 1000, tanggal: '2027-02-03', periode: jan })).includes('sebelum tanggal kasbon'), true);
+eq('kasbon periode pilihan: periode yang sudah lunas ditolak', errMsg(() => aksiGaji({ aksi: 'KASBON', nama: 'Pak Budi', nominal: 1000, tanggal: '2027-01-03', periode: jan })).includes('sudah lunas'), true);
 setTanggal(2027, 2, 6);
 props.HARIAN_TERAKHIR = '';
 const nE = emails.length;

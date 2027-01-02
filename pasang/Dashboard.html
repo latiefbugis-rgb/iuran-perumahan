@@ -220,6 +220,7 @@ async function muatRingkasan() {
           <select id="rMet" style="flex:1"><option value="">Semua cara</option><option value="TRANSFER">Transfer</option><option value="CASH">Tunai</option><option value="DIMUKA">Lunas di muka</option><option value="BELUM">Belum bayar</option></select></div>
         <div id="rekapPJ"></div>
         <button class="b" id="salinPJ">📋 Salin rekap PJ</button> <button class="b" id="salinKas">📋 Salin laporan kas</button></div>
+      <div class="card"><h3>🚛 Petugas sampah</h3><div id="sampahRing" class="muted">Memuat…</div></div>
       <div class="card"><h3>🧾 Tagihan per rumah (semua bulan)</h3><div id="tunggakan"><div class="muted">Menghitung…</div></div></div>
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
         ${(() => { const L = r.sudah.filter(b => b.selisih > 0), K = r.sudah.filter(b => b.selisih < 0);
@@ -238,6 +239,13 @@ async function muatRingkasan() {
     $('#salinPJ').onclick = e => salin(teksRekapPJ(), e.target);
     $('#salinKas').onclick = async e => { const b = e.target; b.textContent = 'Menyiapkan…'; try { const p = await call('apiPesan', r.bulan); b.textContent = '📋 Salin laporan kas'; salin(p.laporan.teks, b); } catch (x) { b.textContent = '📋 Salin laporan kas'; alert(x.message); } };
     muatTunggakan();
+    call('apiSampah', r.bulan).then(s => {
+      const el = $('#sampahRing'); if (!el) return;
+      if (!s || s.nonaktif) { el.textContent = 'Tidak tersedia.'; return; }
+      el.innerHTML = `<b style="color:var(--ink)">${s.jumlahHari} hari kedatangan</b> di ${esc(s.bulan)} (${s.jumlah} laporan)${s.terakhir ? ' · terakhir ' + esc(s.terakhir) : ''}<br>
+        <button class="b" id="salinSampah" style="margin-top:8px">📋 Salin rekap petugas sampah</button>`;
+      $('#salinSampah').onclick = e => salin(s.teks, e.target);
+    }).catch(e => { const el = $('#sampahRing'); if (el) el.textContent = 'Gagal memuat: ' + e.message; });
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 

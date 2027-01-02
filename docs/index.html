@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020030"></script>
+<script src="config.js?v=202701020041"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3; --accent:#e8742a; --accent-d:#c95f1a;
@@ -389,14 +389,12 @@ async function muatSampah(bulan) {
     const k = SAMPAH;
     el.innerHTML = `
       <div class="card saldo"><div class="lbl">Kedatangan petugas sampah · ${esc(k.bulan)}</div><div class="big">${k.jumlahHari} hari</div>
-        <div class="mini"><div>Laporan<b>${k.jumlah}</b></div><div style="flex:2">Terakhir datang<b>${esc(k.terakhir || '–')}</b></div></div>
-        <button class="salin" id="salinSampah">📋 Salin rekap untuk grup WA</button></div>
+        <div class="mini"><div>Laporan<b>${k.jumlah}</b></div><div style="flex:2">Terakhir datang<b>${esc(k.terakhir || '–')}</b></div></div></div>
       <div class="card"><b>🚛 Riwayat kedatangan</b>
         ${k.list.length ? k.list.map(x => `<div class="row"><div class="no">${esc(x.tgl.slice(0, 5))}<small>${esc(x.hari)}</small></div>
           <div class="ket"><b>Pukul ${esc(x.jam)}</b>Dilaporkan ${esc(x.pelapor)}${x.catatan ? ' · ' + esc(x.catatan) : ''}${gambarBukti(x.bukti)}</div></div>`).join('')
           : '<p class="hint">Belum ada laporan kedatangan bulan ini. Laporkan lewat tombol <b>+ Lapor › Petugas sampah</b>.</p>'}</div>
       <div class="foot">Diperbarui ${esc(k.diperbarui)} · ketuk foto untuk memperbesar</div>`;
-    $('#salinSampah').onclick = e => salinTeks(k.teks, e.target);
   } catch (e) { el.innerHTML = `<div class="err" style="display:block">${esc(e.message || e)}</div>`; }
   finally { $('#sampahMuat').textContent = '↻ Muat ulang'; }
 }

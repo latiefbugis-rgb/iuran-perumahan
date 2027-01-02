@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020627"></script>
+<script src="config.js?v=202701020750"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -356,6 +356,9 @@ function hitungSelisih(card) {
 
 /* ---------- Antrian verifikasi ---------- */
 async function muatAntrian() {
+  $('#listAntrian').innerHTML = '<div class="empty">Memuat bukti…</div>';
+  await SIAP; // tab bisa diketuk sebelum data awal selesai dimuat
+  if (!META) { $('#listAntrian').innerHTML = '<div class="empty">Data awal gagal dimuat. Lihat pesan di tab Ringkasan, lalu tutup dan buka lagi aplikasi.</div>'; return; }
   const el = $('#listAntrian');
   el.innerHTML = '<div class="empty">Memuat bukti…</div>';
   try {
@@ -703,7 +706,7 @@ document.querySelectorAll('[data-aksi]').forEach(b => b.onclick = async () => {
 });
 
 /* ---------- Mulai ---------- */
-(async function init() {
+const SIAP = (async function init() {
   try {
     META = await call('apiAwal');
     if (META.nama) document.querySelectorAll('.namaPrm').forEach(e => e.textContent = META.nama);

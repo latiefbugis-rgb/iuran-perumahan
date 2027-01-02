@@ -323,6 +323,9 @@ function hitungSelisih(card) {
 
 /* ---------- Antrian verifikasi ---------- */
 async function muatAntrian() {
+  $('#listAntrian').innerHTML = '<div class="empty">Memuat bukti…</div>';
+  await SIAP; // tab bisa diketuk sebelum data awal selesai dimuat
+  if (!META) { $('#listAntrian').innerHTML = '<div class="empty">Data awal gagal dimuat. Lihat pesan di tab Ringkasan, lalu tutup dan buka lagi aplikasi.</div>'; return; }
   const el = $('#listAntrian');
   el.innerHTML = '<div class="empty">Memuat bukti…</div>';
   try {
@@ -670,7 +673,7 @@ document.querySelectorAll('[data-aksi]').forEach(b => b.onclick = async () => {
 });
 
 /* ---------- Mulai ---------- */
-(async function init() {
+const SIAP = (async function init() {
   try {
     META = await call('apiAwal');
     if (META.nama) document.querySelectorAll('.namaPrm').forEach(e => e.textContent = META.nama);

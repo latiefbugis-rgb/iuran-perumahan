@@ -151,6 +151,58 @@ function verifikasi_(id, ubah, oleh) {
   return pesan;
 }
 
+/**
+ * Batalkan laporan yang sudah terverifikasi (mis. warga melapor dua kali).
+ * Pemasukan: nominal baris rumah dikurangi & link buktinya dilepas.
+ * Pengeluaran: baris pengeluaran yang cocok dikosongkan.
+ * Bayar di muka / tunai yang ditahan security tidak bisa dibatalkan otomatis.
+ */
+function batal_(id, alasan, oleh) {
+  const a = bacaAntrian_(id);
+  if (!a) throw new Error('ID ' + id + ' tidak ditemukan.');
+  if (a.status !== APP.STATUS.OK) throw new Error('ID ' + a.id + ' berstatus ' + a.status + '; hanya laporan terverifikasi yang bisa dibatalkan.');
+  if (a.jumlahBulan > 1) throw new Error(a.id + ' adalah bayar di muka ' + a.jumlahBulan + ' bulan; batalkan manual di sheet bulan & sheet Bayar di Muka.');
+  if (a.tunai === 'TAHAN') throw new Error(a.id + ' tercatat sebagai tunai yang ditahan security; batalkan manual di sheet bulan & Gaji Security.');
+  const M = APP.M, sh = pastikanSheetBulan_(a.bulan), links = pecahId_(a.link);
+  if (a.jenis === 'MASUK') {
+    const row = barisRumah_(sh, a.rumah);
+    if (!row) throw new Error('Rumah ' + a.rumah + ' tidak ditemukan di sheet ' + a.bulan + '.');
+    const cur = sh.getRange(row, M.C_TGL, 1, 3).getValues()[0];
+    const sisa = Math.max(0, (Number(cur[1]) || 0) - a.nominal);
+    const cell = sh.getRange(row, M.C_LINK);
+    const sisaLink = ambilLinks_(cell).filter(u => links.indexOf(u) < 0);
+    if (sisa > 0) sh.getRange(row, M.C_NOM).setValue(sisa);
+    else sh.getRange(row, M.C_TGL, 1, 3).setValues([['', '', '']]);
+    setLinks_(cell, sisaLink);
+  } else {
+    const last = barisTerakhir_(sh, M.E_KET);
+    let row = 0;
+    if (last >= M.FIRST) {
+      const v = sh.getRange(M.FIRST, M.E_KET, last - M.FIRST + 1, 2).getValues();
+      for (let i = v.length - 1; i >= 0; i--) if (String(v[i][0]) === a.ket && Number(v[i][1]) === a.nominal) { row = M.FIRST + i; break; }
+    }
+    if (!row) throw new Error('Pengeluaran "' + a.ket + '" ' + rupiah_(a.nominal) + ' tidak ditemukan di sheet ' + a.bulan + '.');
+    sh.getRange(row, M.E_TGL, 1, 4).setValues([['', '', '', '']]);
+  }
+  SpreadsheetApp.flush();
+  a.status = APP.STATUS.BATAL;
+  a.oleh = oleh || 'Bendahara';
+  a.waktuProses = new Date();
+  a.catatan = 'Dibatalkan' + (alasan ? ': ' + alasan : '');
+  simpanAntrian_(a);
+  catatLog_('BATAL', a.id + ' ' + (a.rumah || a.ket) + ' ' + rupiah_(a.nominal) + ' ' + a.bulan + (alasan ? ' – ' + alasan : ''));
+  return '↩️ ' + a.id + ' dibatalkan: ' + (a.jenis === 'MASUK' ? a.rumah : a.ket) + ' ' + rupiah_(a.nominal) + ' (' + a.bulan + ')';
+}
+
+/** Laporan lain untuk rumah & bulan yang sama (kemungkinan dobel) */
+function cekDobel_(a, semua) {
+  if (a.jenis !== 'MASUK' || !a.rumah) return '';
+  const k = rumahKey_(a.rumah);
+  const lain = semua.filter(x => x.id !== a.id && x.jenis === 'MASUK' && rumahKey_(x.rumah) === k && x.bulan === a.bulan &&
+    (x.status === APP.STATUS.OK || x.status === APP.STATUS.MENUNGGU));
+  return lain.map(x => x.id + (x.status === APP.STATUS.OK ? ' (sudah diverifikasi, ' : ' (menunggu, ') + rupiah_(x.nominal) + ')').join(', ');
+}
+
 function tolak_(id, alasan, oleh) {
   const a = bacaAntrian_(id);
   if (!a) throw new Error('ID ' + id + ' tidak ditemukan.');

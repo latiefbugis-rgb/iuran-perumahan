@@ -16,6 +16,7 @@
   nav { display:flex; gap:6px; background:var(--bg); padding:6px 16px 10px; overflow-x:auto; position:sticky; top:0; z-index:2; max-width:1000px; margin:0 auto; }
   nav button { flex:1; padding:10px 14px; border:1px solid var(--line); background:#fff; border-radius:999px; font:inherit; font-size:14px; font-weight:700; color:var(--muted); cursor:pointer; white-space:nowrap; }
   nav button.on { color:#fff; background:var(--blue); border-color:var(--blue); }
+  .dobel { background:#fef3d6; color:#8a5a00; border-radius:12px; padding:9px 11px; font-size:13px; margin-bottom:8px; }
   .badge { background:var(--ink); color:#fff; border-radius:10px; padding:1px 7px; font-size:12px; margin-left:4px; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
   .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
@@ -84,7 +85,10 @@
 </nav>
 <main>
   <section id="ringkasan"><div class="empty">Memuat…</div></section>
-  <section id="antrian" hidden><div id="afterBox"></div><div id="listAntrian"><div class="empty">Memuat…</div></div></section>
+  <section id="antrian" hidden><div id="afterBox"></div><div id="listAntrian"><div class="empty">Memuat…</div></div>
+    <div class="card"><h3>↩️ Sudah diverifikasi</h3>
+      <p class="muted" style="margin-top:0">Terlanjur memverifikasi laporan yang dobel atau keliru? Tekan <b>Batalkan</b>: nominal dan bukti dihapus dari laporan bulan itu.</p>
+      <div id="listVerified" class="muted"><button class="b" onclick="muatTerverifikasi()">Tampilkan 30 terakhir</button></div></div></section>
   <section id="kirim" hidden><div class="empty">Memuat…</div></section>
 
   <section id="gaji" hidden><div class="empty">Memuat…</div></section>
@@ -337,6 +341,7 @@ async function muatAntrian() {
         <div>${(a.gambar || []).filter(Boolean).length ? `<div class="gbr">${a.gambar.filter(Boolean).map((g, i) => `<img src="${g}" onclick="zoom(this.src)" alt="bukti ${i + 1}">`).join('')}</div>` : '<div class="noimg">Tidak ada pratinjau</div>'}
           ${(a.links || []).map((u, i, l) => `<a href="${esc(u)}" target="_blank" class="muted">Buka file asli${l.length > 1 ? ' ' + (i + 1) : ''} ↗</a>`).join(' · ')}</div>
         <div>
+          ${a.dobel ? `<div class="dobel">⚠️ <b>Kemungkinan dobel.</b> Rumah ${esc(a.rumah)} untuk ${esc(a.bulan)} juga ada di laporan ${esc(a.dobel)}. Periksa dulu; bila sama, tekan <b>Tolak</b> dengan alasan "dobel".</div>` : ''}
           <span class="tag ${esc(a.jenis)}">${a.jenis === 'MASUK' ? 'PEMASUKAN' : 'PENGELUARAN'}</span>
           <b>${esc(a.id)}</b> <span class="muted">· ${esc(a.waktu)} · dari ${esc(a.namaPengirim)}</span>
           <div class="row">
@@ -392,6 +397,22 @@ async function tolakQ(id, btn) {
     tampilkanHasil(await call('apiTolak', id, alasan));
     document.getElementById('q_' + id).remove(); kurangiBadge();
   } catch (e) { toast(e.message, true); btn.disabled = false; }
+}
+async function muatTerverifikasi() {
+  const el = $('#listVerified'); el.innerHTML = 'Memuat…';
+  try {
+    const l = await call('apiTerverifikasi');
+    el.innerHTML = l.length ? l.map(a => `<div class="li" id="v_${esc(a.id)}"><div class="t"><b>${esc(a.id)}</b> ${a.jenis === 'MASUK' ? 'Rumah ' + esc(a.rumah) : esc(a.ket)} · ${rp(a.nominal)}
+        <div class="muted">${esc(a.bulan)} · ${esc(a.metode)}${a.jumlahBulan > 1 ? ' · di muka ' + a.jumlahBulan + ' bln' : ''} · diverifikasi ${esc(a.waktu)}</div></div>
+        <button class="b no" onclick="batalQ('${esc(a.id)}', this)">Batalkan</button></div>`).join('') : 'Belum ada laporan terverifikasi.';
+  } catch (e) { el.textContent = 'Gagal memuat: ' + e.message; }
+}
+async function batalQ(id, btn) {
+  const alasan = prompt('Batalkan ' + id + '? Nominal & bukti akan dihapus dari laporan bulan itu.\nAlasan:', 'Laporan dobel');
+  if (alasan === null) return;
+  btn.disabled = true;
+  try { const r = await call('apiBatal', id, alasan); toast(r.pesan); document.getElementById('v_' + id).remove(); muatRingkasan(); }
+  catch (e) { toast(e.message, true); btn.disabled = false; }
 }
 function kurangiBadge() {
   const n = document.querySelectorAll('#antrian .q').length;

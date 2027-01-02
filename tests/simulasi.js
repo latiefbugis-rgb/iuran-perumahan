@@ -500,5 +500,30 @@ eq('selisih: bayar 3 bulan di muka 450rb = sesuai', run(`selisihBayar_(150000, '
 eq('bulanSel_: 30 Nov 23:00 (= 1 Des di zona lain) -> desember', run(`bulanSel_(new Date(2026, 10, 30, 23, 0))`), 'desember 2026');
 eq('bulanSel_: 1 Des -> desember', run(`bulanSel_(new Date(2026, 11, 1))`), 'desember 2026');
 eq('bulanSel_: teks tetap', run(`bulanSel_(' Desember 2026 ')`), 'desember 2026');
+// Batalkan verifikasi & peringatan dobel
+{
+  const shb = ss.getSheetByName(bulan);
+  const rowA = run(`barisRumah_(getSS_().getSheetByName('${bulan}'), 'A1-02')`);
+  const nomAwal = shb.get(rowA, 7).v;
+  eq('batal: hanya laporan terverifikasi', /hanya laporan terverifikasi/.test(errMsg(() => run(`apiBatal('adm', 'M0003', 'x')`))), true);
+  const r = run(`apiBatal('adm', 'M0004', 'dobel')`);
+  eq('batal: pesan', r.pesan.includes('M0004'), true);
+  eq('batal: nominal rumah dikurangi & 1 bukti tersisa', [shb.get(rowA, 7).v, shb.get(rowA, 9).v], [nomAwal - 60000, 'Lihat bukti']);
+  eq('batal: status DIBATALKAN', run(`bacaAntrian_('M0004').status`), 'DIBATALKAN');
+  eq('batal: tidak bisa dua kali', errMsg(() => run(`apiBatal('adm', 'M0004', 'x')`)) !== '', true);
+  eq('batal: butuh kunci', errMsg(() => run(`apiBatal('x', 'M0001', 'x')`)), 'Akses ditolak');
+  const kel = run(`semuaAntrian_().filter(a => a.jenis === 'KELUAR' && a.status === 'TERVERIFIKASI' && a.ket === 'Gaji security')[0]`);
+  const bk = kel.bulan, shk = ss.getSheetByName(bk);
+  const cari = () => { const out = []; for (let i = 10; i < 60; i++) if (shk.get(i, 14).v === 'Gaji security') out.push(i); return out; };
+  const sebelum = cari().length;
+  run(`apiBatal('adm', '${kel.id}', 'salah input')`);
+  eq('batal: baris pengeluaran dikosongkan', cari().length, sebelum - 1);
+  const daftar = run(`apiTerverifikasi('adm')`);
+  eq('daftar terverifikasi tanpa yang dibatalkan', daftar.some(x => x.id === 'M0004'), false);
+  // dobel: laporan baru untuk rumah & bulan yang sudah terverifikasi
+  run(`(function(){ const a = bacaAntrian_('M0001'); tambahAntrian_({ id: 'M9001', jenis: 'MASUK', metode: 'TRANSFER', rumah: a.rumah, nominal: 150000, bulan: a.bulan }); })()`);
+  const q = run(`apiAntrian('adm')`).find(x => x.id === 'M9001');
+  eq('dobel: ditandai dengan ID laporan sebelumnya', /M0001 \(sudah diverifikasi/.test(q.dobel), true);
+}
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

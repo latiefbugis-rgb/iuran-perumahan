@@ -19,7 +19,7 @@ const APP = {
   },
   BULAN: ['januari', 'februari', 'maret', 'april', 'mei', 'juni', 'juli',
           'agustus', 'september', 'oktober', 'november', 'desember'],
-  STATUS: { MENUNGGU: 'MENUNGGU', OK: 'TERVERIFIKASI', TOLAK: 'DITOLAK' },
+  STATUS: { MENUNGGU: 'MENUNGGU', OK: 'TERVERIFIKASI', TOLAK: 'DITOLAK', BATAL: 'DIBATALKAN' },
   // Tata letak sheet bulanan (misal "desember 2026")
   M: {
     HDR: 9,      // baris judul tabel

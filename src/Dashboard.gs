@@ -87,7 +87,9 @@ function apiPesan(key, bulan) {
 
 function apiAntrian(key) {
   cekKey_(key);
-  return daftarMenunggu_().slice(0, 40).map(a => ({
+  const semua = semuaAntrian_();
+  return semua.filter(a => a.status === APP.STATUS.MENUNGGU).slice(0, 40).map(a => ({
+    dobel: cekDobel_(a, semua),
     id: a.id, waktu: fmtTgl_(a.waktu, 'dd/MM/yyyy HH:mm'), jenis: a.jenis, metode: a.metode,
     rumah: a.rumah, nominal: a.nominal, bulan: a.bulan, ket: a.ket, pengirim: a.pengirim,
     namaPengirim: a.namaPengirim, link: a.link, links: pecahId_(a.link), gambar: pecahId_(a.fileId).map(gambarDataUrl_),
@@ -115,6 +117,23 @@ function apiVerifikasi(key, id, ubah) {
   cekKey_(key);
   const pesan = denganKunci_(() => verifikasi_(id, ubah, 'Bendahara (dashboard)'));
   return { pesan: pesan, tombol: tombolSesudah_(id) };
+}
+
+/** 30 laporan terakhir yang sudah diverifikasi (untuk tombol Batalkan) */
+function apiTerverifikasi(key) {
+  cekKey_(key);
+  return semuaAntrian_().filter(a => a.status === APP.STATUS.OK).slice(-30).reverse().map(a => ({
+    id: a.id, jenis: a.jenis, rumah: a.rumah, ket: a.ket, nominal: a.nominal, bulan: a.bulan, metode: a.metode,
+    waktu: fmtTgl_(a.waktuProses || a.waktu, 'dd/MM/yyyy HH:mm'), jumlahBulan: a.jumlahBulan, tunai: a.tunai,
+  }));
+}
+
+function apiBatal(key, id, alasan) {
+  cekKey_(key);
+  const a = bacaAntrian_(id);
+  const pesan = denganKunci_(() => batal_(id, alasan, 'Bendahara (dashboard)'));
+  if (a) CacheService.getScriptCache().remove('kas_' + a.bulan.replace(/\s+/g, '_'));
+  return { pesan: pesan };
 }
 
 function apiTolak(key, id, alasan) {

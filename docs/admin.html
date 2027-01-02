@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701021258"></script>
+<script src="config.js?v=202701021309"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -30,6 +30,7 @@
   .filterBtn { display:flex; gap:6px; margin-top:8px; } .filterBtn button { flex:1; padding:9px; border:1px solid var(--line); background:#fff; border-radius:999px; font:inherit; font-weight:700; color:var(--muted); cursor:pointer; }
   .filterBtn button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
   .rwHari { font-weight:800; color:#c95f1a; margin:12px 0 2px; font-size:13px; letter-spacing:.04em; }
+  .pjTag { display:inline-block; background:#e7eef9; color:#2f5d94; border-radius:999px; padding:2px 10px; font-weight:700; font-size:13px; margin-right:4px; }
   .badge { background:var(--ink); color:#fff; border-radius:10px; padding:1px 7px; font-size:12px; margin-left:4px; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
   .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
@@ -393,13 +394,22 @@ function tagSelisih(s) {
   if (!s) return '<span class="sel ok">✓ Sesuai</span>';
   return s > 0 ? `<span class="sel lebih">Lebih ${rp(s)}</span>` : `<span class="sel kurang">Kurang ${rp(-s)}</span>`;
 }
+// PJ penagih rumah: dari data awal, atau dari ringkasan bulan (kode lama belum mengirim PJ)
+function pjRumah(rumah) {
+  const w = META && META.rumah.find(x => x.rumah === rumah);
+  if (w && w.pj) return w.pj;
+  const r = window._R && window._R.semuaR.find(x => x.rumah === rumah);
+  return r ? r.pj : '';
+}
 function hitungSelisih(card) {
   const f = n => card.querySelector(`[data-f="${n}"]`);
   const w = META.rumah.find(x => x.rumah === f('rumah').value), n = Number(f('jumlahBulan').value) || 1, nom = Number(f('nominal').value) || 0;
   const el = card.querySelector('.selBox');
-  if (!w || !w.nominal || !nom) { el.innerHTML = ''; return; }
+  if (!w) { el.innerHTML = ''; return; }
+  const pj = pjRumah(w.rumah);
+  if (!w.nominal || !nom) { el.innerHTML = pj ? `<span class="pjTag">👮 PJ ${esc(pj)}</span>` : ''; return; }
   const harus = w.nominal * n;
-  el.innerHTML = `Iuran ${esc(w.rumah)}: ${rp(w.nominal)}${n > 1 ? ' × ' + n + ' bulan = ' + rp(harus) : ''} → ${tagSelisih(nom - harus)}` +
+  el.innerHTML = (pj ? `<span class="pjTag">👮 PJ ${esc(pj)}</span> ` : '') + `Iuran ${esc(w.rumah)}: ${rp(w.nominal)}${n > 1 ? ' × ' + n + ' bulan = ' + rp(harus) : ''} → ${tagSelisih(nom - harus)}` +
     (nom - harus < 0 ? ' <span class="muted">Periksa kembali sebelum verifikasi.</span>' : nom - harus > 0 ? ' <span class="muted">Kelebihan ikut tercatat sebagai pemasukan kas.</span>' : '');
 }
 
@@ -424,7 +434,7 @@ async function muatAntrian() {
           <b>${esc(a.id)}</b> <span class="muted">· ${esc(a.waktu)} · dari ${esc(a.namaPengirim)}</span>
           <div class="row">
             ${a.jenis === 'MASUK'
-              ? `<div><label>No rumah</label><select data-f="rumah">${META.rumah.map(w => `<option value="${esc(w.rumah)}" ${w.rumah === a.rumah ? 'selected' : ''}>${esc(w.rumah)} – ${esc(w.nama)}</option>`).join('')}</select></div>
+              ? `<div><label>No rumah</label><select data-f="rumah">${META.rumah.map(w => `<option value="${esc(w.rumah)}" ${w.rumah === a.rumah ? 'selected' : ''}>${esc(w.rumah)} – ${esc(w.nama)}${pjRumah(w.rumah) ? ' · PJ ' + esc(pjRumah(w.rumah)) : ''}</option>`).join('')}</select></div>
                  <div><label>Metode</label><select data-f="metode" onchange="this.closest('.q').querySelector('.cashbox').hidden = this.value !== 'CASH'">${['TRANSFER', 'CASH'].map(m => `<option ${m === a.metode ? 'selected' : ''}>${m}</option>`).join('')}</select></div>`
               : `<div style="grid-column:1/-1"><label>Keterangan</label><input data-f="ket" value="${esc(a.ket)}"></div>`}
             <div><label>Nominal</label><input data-f="nominal" type="number" value="${a.nominal}"></div>

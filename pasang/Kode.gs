@@ -823,7 +823,7 @@ function apiAwal(key) {
     bulanIni: ini,
     pilihanBulan: [geserBulan_(ini, -2), geserBulan_(ini, -1), ini, geserBulan_(ini, 1)]
       .concat(bulan).filter((b, i, a) => a.indexOf(b) === i),
-    rumah: daftarWarga_().map(w => ({ rumah: w.rumah, nama: w.nama, nominal: w.nominal })),
+    rumah: daftarWarga_().map(w => ({ rumah: w.rumah, nama: w.nama, nominal: w.nominal, pj: w.pj })),
     rutin: bacaRutin_(),
     security: daftarSecurity_().map(s => s.nama),
     tanggalGajian: tanggalGajian_(),

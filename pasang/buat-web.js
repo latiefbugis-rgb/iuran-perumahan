@@ -63,17 +63,23 @@ if (!KEY) document.addEventListener('DOMContentLoaded', () => {
   ['</body>', PERIKSA_CONFIG + '\n</body>'],
 ]));
 
+fs.writeFileSync(path.join(OUT, 'pj.html'), ubah('PJ.html', [
+  ['<meta charset="utf-8">', '<meta charset="utf-8">\n' + kepala('PJ Iuran', 'pj.webmanifest', 'icon-192.png', '#fbf4ec')],
+  ['</body>', PERIKSA_CONFIG + '\n</body>'],
+]));
+
 const manifest = (id, nama, pendek, start, warna, ikon) => JSON.stringify({
   id, name: nama, short_name: pendek, start_url: start, scope: './', display: 'standalone',
   background_color: '#fbf4ec', theme_color: warna, lang: 'id',
   icons: [192, 512].map(s => ({ src: `${ikon}-${s}.png?v=${IKON_V}`, sizes: `${s}x${s}`, type: 'image/png', purpose: 'any maskable' })),
 }, null, 2) + '\n';
 fs.writeFileSync(path.join(OUT, 'manifest.json'), manifest('iuran-warga', 'Iuran Warga', 'Iuran', './', '#fbf4ec', 'icon'));
+fs.writeFileSync(path.join(OUT, 'pj.webmanifest'), manifest('iuran-pj', 'PJ Iuran', 'PJ Iuran', './pj.html', '#fbf4ec', 'icon'));
 fs.writeFileSync(path.join(OUT, 'admin.webmanifest'), manifest('iuran-bendahara', 'Bendahara Iuran', 'Bendahara', './admin.html', '#fbf4ec', 'icon-admin'));
 
 fs.writeFileSync(path.join(OUT, 'sw.js'), `// Service worker: aplikasi tetap terbuka cepat; selalu ambil versi terbaru bila online
 const CACHE = 'iuran-${VERSI}';
-const ASET = ['./', 'index.html', 'admin.html', 'config.js', 'manifest.json', 'admin.webmanifest',
+const ASET = ['./', 'index.html', 'admin.html', 'pj.html', 'config.js', 'manifest.json', 'admin.webmanifest', 'pj.webmanifest',
   'icon-192.png', 'icon-512.png', 'icon-admin-192.png', 'icon-admin-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASET)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener('activate', e => {

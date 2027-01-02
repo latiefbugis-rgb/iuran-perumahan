@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020041"></script>
+<script src="config.js?v=202701020046"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -129,6 +129,9 @@
   </section>
 
   <section id="aksi" hidden>
+    <div class="card"><h3>👮 Link halaman PJ penagihan</h3>
+      <p class="muted" style="margin-top:0">Setiap PJ mendapat link pribadi berisi rumah tanggung jawabnya (status bayar, tunggakan, tombol WA tagih). Kirim ke masing-masing PJ; jangan dibagikan ke grup.</p>
+      <div id="pjLink" class="muted">Memuat…</div></div>
     <div class="card">
       <h3>📝 Link formulir lapor (untuk warga & security)</h3>
       <p class="muted" style="margin-top:0">Sematkan di deskripsi grup WhatsApp perumahan.</p>
@@ -199,6 +202,7 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'kirim') muatKirim();
   if (b.dataset.tab === 'gaji') muatGaji();
   if (b.dataset.tab === 'warga') muatWarga();
+  if (b.dataset.tab === 'aksi') muatLinkPJ();
 });
 $('#zoom').onclick = () => $('#zoom').style.display = 'none';
 function zoom(src) { $('#zoom img').src = src; $('#zoom').style.display = 'flex'; }
@@ -434,6 +438,25 @@ function salin(teks, btn) {
   const ok = () => { btn.textContent = '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = asli, 2500); };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(teks).then(ok).catch(() => prompt('Salin teks ini:', teks));
   else prompt('Salin teks ini:', teks);
+}
+/* ---------- Link halaman PJ ---------- */
+function gambarLinkPJ(d) {
+  const el = $('#pjLink');
+  if (!d.adaUrl) { el.innerHTML = 'Isi <b>URL Aplikasi Warga</b> di sheet Pengaturan (alamat GitHub Pages) agar link PJ bisa dibuat.'; return; }
+  window._PJ = d;
+  el.innerHTML = d.list.map((p, i) => `<div class="li"><div class="t"><b>${esc(p.nama)}</b> <span class="muted">${esc(p.jabatan)} · ${p.jumlah} rumah</span></div>
+      <div class="btns" style="margin:0">${p.wa ? `<a class="wa" target="_blank" href="${esc(p.wa)}">Kirim WA</a>` : ''}
+      <button class="b" onclick="salin(window._PJ.list[${i}].teks, this)">Salin link</button>
+      <button class="b no" onclick="gantiKodePJ('${esc(p.nama)}', this)">Ganti kode</button></div></div>`).join('') +
+    '<p class="muted">"Ganti kode" membuat link lama tidak berlaku, misalnya bila link tersebar atau PJ berganti. Nomor WA PJ diambil dari sheet Security.</p>';
+}
+async function muatLinkPJ() {
+  try { gambarLinkPJ(await call('apiPJLink')); } catch (e) { $('#pjLink').textContent = 'Gagal memuat: ' + e.message; }
+}
+async function gantiKodePJ(nama, btn) {
+  if (!confirm('Ganti kode link PJ ' + nama + '? Link lama tidak bisa dipakai lagi dan link baru perlu dikirim ulang.')) return;
+  btn.disabled = true;
+  try { gambarLinkPJ(await call('apiPJGantiKode', nama)); } catch (e) { alert(e.message); btn.disabled = false; }
 }
 /* ---------- Data warga: nominal iuran, PJ, status ---------- */
 let WARGA = null;

@@ -16,9 +16,12 @@ const RPC_ = {
   apiKasPublik: (...a) => apiKasPublik(...a),
   apiRekapTahun: (...a) => apiRekapTahun(...a),
   apiLaporSampah: (...a) => apiLaporSampah(...a),
+  apiPJ: (...a) => apiPJ(...a),
   apiSampah: (...a) => apiSampah(...a),
   apiTunggakan: (...a) => apiTunggakan(...a),
   apiWargaDaftar: (...a) => apiWargaDaftar(...a),
+  apiPJLink: (...a) => apiPJLink(...a),
+  apiPJGantiKode: (...a) => apiPJGantiKode(...a),
   apiWargaSimpan: (...a) => apiWargaSimpan(...a),
   // bendahara (butuh kunci)
   apiAwal: (...a) => apiAwal(...a),

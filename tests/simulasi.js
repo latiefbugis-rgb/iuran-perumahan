@@ -476,5 +476,25 @@ eq('selisih: 160rb untuk iuran 150rb = lebih 10rb', run(`selisihBayar_(150000, '
 eq('selisih: 100rb = kurang 50rb', run(`selisihBayar_(150000, 'Z9', 'maret 2027', 100000).selisih`), -50000);
 run(`catatDimuka_('Z9', 'maret 2027', 3, 450000, new Date(), 'T')`);
 eq('selisih: bayar 3 bulan di muka 450rb = sesuai', run(`selisihBayar_(150000, 'Z9', 'maret 2027', 450000)`), { harus: 450000, selisih: 0, bulan: 3 });
+// Halaman PJ
+{
+  ctx.Utilities.getUuid = () => require('crypto').randomUUID();
+  run(`getSS_().getSheetByName('Pengaturan').getRange(2,1,60,1).getValues().forEach((r,i)=>{ if(r[0]==='URL Aplikasi Warga') getSS_().getSheetByName('Pengaturan').getRange(i+2,2).setValue('https://contoh.github.io/iuran/'); }); _settingCache=null;`);
+  const L = run(`apiPJLink('adm')`);
+  const budi = L.list.find(x => x.nama === 'Pak Budi');
+  eq('PJ: link berisi pj.html#k=kode', /^https:\/\/contoh\.github\.io\/iuran\/pj\.html#k=[0-9a-f]{24}$/.test(budi.url), true);
+  const kode = budi.url.split('#k=')[1];
+  const d = run(`apiPJ('${kode}')`);
+  const wargaBudi = run(`daftarWarga_().filter(w => w.aktif && w.pj === 'Pak Budi').map(w => w.rumah)`);
+  eq('PJ: hanya rumah tanggung jawabnya', d.list.map(x => x.rumah).sort(), wargaBudi.sort());
+  eq('PJ: ringkasan konsisten', [d.nama, d.total, d.lunas === d.list.filter(x => x.status !== 'B').length], ['Pak Budi', wargaBudi.length, true]);
+  let err = ''; try { run(`apiPJ('salahsalahsalahsalah')`); } catch (e) { err = e.message; }
+  eq('PJ: kode salah ditolak', /tidak berlaku/.test(err), true);
+  run(`apiPJGantiKode('adm', 'Pak Budi')`);
+  let err2 = ''; try { run(`apiPJ('${kode}')`); } catch (e) { err2 = e.message; }
+  eq('PJ: kode lama tidak berlaku setelah diganti', /tidak berlaku/.test(err2), true);
+  let err3 = ''; try { run(`apiPJLink('salah')`); } catch (e) { err3 = e.message; }
+  eq('PJ: daftar link butuh kunci dashboard', err3 !== '', true);
+}
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

@@ -32,6 +32,7 @@ const RPC_ = {
   apiTolak: (...a) => apiTolak(...a),
   apiTerverifikasi: (...a) => apiTerverifikasi(...a),
   apiBatal: (...a) => apiBatal(...a),
+  apiRiwayatBayar: (...a) => apiRiwayatBayar(...a),
   apiInputManual: (...a) => apiInputManual(...a),
   apiAksi: (...a) => apiAksi(...a),
   apiGaji: (...a) => apiGaji(...a),

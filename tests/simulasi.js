@@ -525,5 +525,17 @@ eq('bulanSel_: teks tetap', run(`bulanSel_(' Desember 2026 ')`), 'desember 2026'
   const q = run(`apiAntrian('adm')`).find(x => x.id === 'M9001');
   eq('dobel: ditandai dengan ID laporan sebelumnya', /M0001 \(sudah diverifikasi/.test(q.dobel), true);
 }
+// Riwayat pembayaran per tanggal bayar & cara bayar
+{
+  const semua = run(`apiRiwayatBayar('adm', {})`);
+  eq('riwayat: ada data, urut tanggal terbaru', semua.jumlah > 0 && semua.list.every((x, i, l) => !i || l[i - 1].tgl >= x.tgl), true);
+  eq('riwayat: total = transfer + tunai', semua.total, semua.transfer.total + semua.tunai.total);
+  const tr = run(`apiRiwayatBayar('adm', {metode:'TRANSFER'})`), ca = run(`apiRiwayatBayar('adm', {metode:'CASH'})`);
+  eq('riwayat: filter transfer / tunai', [tr.list.every(x => !/CASH/.test(x.metode)), ca.list.every(x => /CASH/.test(x.metode)), tr.jumlah + ca.jumlah], [true, true, semua.jumlah]);
+  const t0 = semua.list[0].tgl;
+  const satu = run(`apiRiwayatBayar('adm', {dari:'${t0}', sampai:'${t0}'})`);
+  eq('riwayat: filter tanggal', satu.list.every(x => x.tgl === t0) && satu.jumlah > 0, true);
+  eq('riwayat: butuh kunci', errMsg(() => run(`apiRiwayatBayar('x', {})`)), 'Akses ditolak');
+}
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

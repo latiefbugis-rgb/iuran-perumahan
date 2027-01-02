@@ -17,6 +17,10 @@
   nav button { flex:1; padding:10px 14px; border:1px solid var(--line); background:#fff; border-radius:999px; font:inherit; font-size:14px; font-weight:700; color:var(--muted); cursor:pointer; white-space:nowrap; }
   nav button.on { color:#fff; background:var(--blue); border-color:var(--blue); }
   .dobel { background:#fef3d6; color:#8a5a00; border-radius:12px; padding:9px 11px; font-size:13px; margin-bottom:8px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .filterBtn { display:flex; gap:6px; margin-top:8px; } .filterBtn button { flex:1; padding:9px; border:1px solid var(--line); background:#fff; border-radius:999px; font:inherit; font-weight:700; color:var(--muted); cursor:pointer; }
+  .filterBtn button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .rwHari { font-weight:800; color:#c95f1a; margin:12px 0 2px; font-size:13px; letter-spacing:.04em; }
   .badge { background:var(--ink); color:#fff; border-radius:10px; padding:1px 7px; font-size:12px; margin-left:4px; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
   .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
@@ -80,11 +84,22 @@
   <button data-tab="kirim">Kirim WA</button>
   <button data-tab="gaji">Gaji Security</button>
   <button data-tab="input">Input Manual</button>
+  <button data-tab="riwayat">Riwayat</button>
   <button data-tab="warga">Warga</button>
   <button data-tab="aksi">Lainnya</button>
 </nav>
 <main>
   <section id="ringkasan"><div class="empty">Memuat…</div></section>
+  <section id="riwayat" hidden>
+    <div class="card"><h3>🕘 Riwayat pembayaran warga</h3>
+      <p class="muted" style="margin-top:0">Berdasarkan tanggal transfer / pembayaran tunai, dari semua bulan.</p>
+      <div class="grid2"><div><label>Dari tanggal</label><input type="date" id="rwDari"></div><div><label>Sampai tanggal</label><input type="date" id="rwSampai"></div></div>
+      <div class="filterBtn" id="rwMetode"><button data-m="SEMUA" class="on">Semua</button><button data-m="TRANSFER">Transfer</button><button data-m="CASH">Tunai</button></div>
+      <input id="rwCari" placeholder="🔍 Cari rumah / nama / PJ" style="margin-top:8px">
+      <div class="btns"><button class="b ok" id="rwMuat">Tampilkan</button> <button class="b" id="rwSalin">📋 Salin</button></div>
+    </div>
+    <div id="rwIsi"></div>
+  </section>
   <section id="antrian" hidden><div id="afterBox"></div><div id="listAntrian"><div class="empty">Memuat…</div></div>
     <div class="card"><h3>↩️ Sudah diverifikasi</h3>
       <p class="muted" style="margin-top:0">Terlanjur memverifikasi laporan yang dobel atau keliru? Tekan <b>Batalkan</b>: nominal dan bukti dihapus dari laporan bulan itu.</p>
@@ -187,12 +202,25 @@ document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
   if (b.dataset.tab === 'kirim') muatKirim();
   if (b.dataset.tab === 'gaji') muatGaji();
   if (b.dataset.tab === 'warga') muatWarga();
+  if (b.dataset.tab === 'riwayat' && !window._RW) muatRiwayat();
   if (b.dataset.tab === 'aksi') muatLinkPJ();
 });
 $('#zoom').onclick = () => $('#zoom').style.display = 'none';
 function zoom(src) { $('#zoom img').src = src; $('#zoom').style.display = 'flex'; }
 
 /* ---------- Ringkasan ---------- */
+const NAMA_BLN = ['januari','februari','maret','april','mei','juni','juli','agustus','september','oktober','november','desember'];
+function geserBln(nama, d) {
+  const p = String(nama).split(' '), i = NAMA_BLN.indexOf(p[0]) + d, y = Number(p[1]) + Math.floor(i / 12);
+  return NAMA_BLN[((i % 12) + 12) % 12] + ' ' + y;
+}
+function tglPendek(t) { return String(t || '').slice(0, 5); }
+function teksDaftar(judul, bulan, baris, penutup) {
+  return `*${judul} – ${bulan}*\n${META && META.nama ? META.nama + '\n' : ''}\n` +
+    (baris.length ? baris.map((x, i) => `${i + 1}. ${x}`).join('\n') : '(tidak ada)') +
+    `\n\nJumlah: ${baris.length} rumah` + (penutup ? '\n' + penutup : '');
+}
+
 async function muatRingkasan() {
   const el = $('#ringkasan');
   el.innerHTML = '<div class="empty">Memuat…</div>';
@@ -216,6 +244,11 @@ async function muatRingkasan() {
         <div class="progress"><div style="width:${pct}%"></div></div>
         <a href="${esc(r.url)}" target="_blank" class="muted">Buka sheet "${esc(r.bulan)}" ↗</a>
       </div>
+      <div class="card"><h3>📋 Salin data warga</h3>
+        <p class="muted" style="margin-top:0">Daftar siap tempel ke WhatsApp, untuk bulan yang dipilih di atas (${esc(r.bulan)}). Berisi nomor rumah, nama, dan PJ.</p>
+        <div class="btns" style="margin:0"><button class="b" id="cpSudah">✅ Sudah bayar (${lunas})</button>
+        <button class="b" id="cpBelum">⏳ Belum bayar (${r.belum.length})</button>
+        <button class="b" id="cpLalu">⏮️ Belum bayar bulan lalu</button></div></div>
       <div class="card"><h3>⏳ Belum bayar (${r.belum.length})</h3>
         ${r.belum.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>PJ Security</th></tr>
           ${r.belum.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.pj)}</td></tr>`).join('')}</table>`
@@ -245,6 +278,18 @@ async function muatRingkasan() {
     gambarRekapPJ();
     $('#rPJ').onchange = gambarRekapPJ; $('#rMet').onchange = gambarRekapPJ;
     $('#salinPJ').onclick = e => salin(teksRekapPJ(), e.target);
+    $('#cpSudah').onclick = e => salin(teksDaftar('✅ Sudah bayar', r.bulan, r.sudah.map(x => `${x.rumah} – ${x.nama} – ${rp(x.nominal)} (${x.metode === 'CASH' ? 'tunai' : 'transfer'}, ${tglPendek(x.tgl)})`)
+      .concat(dm.map(x => `${x.rumah} – ${x.nama} – lunas di muka s/d ${x.sampai}`)), 'Total pemasukan: ' + rp(r.pemasukan)), e.target);
+    $('#cpBelum').onclick = e => salin(teksDaftar('⏳ Belum bayar', r.bulan, r.belum.map(x => `${x.rumah} – ${x.nama}${x.pj ? ' (PJ ' + x.pj + ')' : ''}`)), e.target);
+    $('#cpLalu').onclick = async e => {
+      const b = e.target, asli = b.textContent, lalu = geserBln(r.bulan, -1);
+      b.textContent = 'Menyiapkan…';
+      try {
+        const q = await call('apiRingkasan', lalu); b.textContent = asli;
+        if (!q) return alert('Sheet "' + lalu + '" belum ada.');
+        salin(teksDaftar('⏮️ Belum bayar', lalu, q.belum.map(x => `${x.rumah} – ${x.nama}${x.pj ? ' (PJ ' + x.pj + ')' : ''}`), 'Status per hari ini.'), b);
+      } catch (x) { b.textContent = asli; alert(x.message); }
+    };
     $('#salinKas').onclick = async e => { const b = e.target; b.textContent = 'Menyiapkan…'; try { const p = await call('apiPesan', r.bulan); b.textContent = '📋 Salin laporan kas'; salin(p.laporan.teks, b); } catch (x) { b.textContent = '📋 Salin laporan kas'; alert(x.message); } };
     muatTunggakan();
     call('apiSampah', r.bulan).then(s => {
@@ -444,6 +489,53 @@ function salin(teks, btn) {
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(teks).then(ok).catch(() => prompt('Salin teks ini:', teks));
   else prompt('Salin teks ini:', teks);
 }
+/* ---------- Riwayat pembayaran ---------- */
+(function () {
+  const iso = d => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10), n = new Date();
+  $('#rwDari').value = iso(new Date(n.getFullYear(), n.getMonth(), 1)); $('#rwSampai').value = iso(n);
+  document.querySelectorAll('#rwMetode button').forEach(b => b.onclick = () => {
+    document.querySelectorAll('#rwMetode button').forEach(x => x.classList.toggle('on', x === b)); muatRiwayat();
+  });
+  $('#rwMuat').onclick = () => muatRiwayat();
+  $('#rwCari').oninput = () => gambarRiwayat();
+  $('#rwSalin').onclick = e => {
+    const l = saringRiwayat(); if (!window._RW) return;
+    const met = document.querySelector('#rwMetode .on').dataset.m;
+    salin(`*Riwayat pembayaran iuran*\n${tglID($('#rwDari').value)} s/d ${tglID($('#rwSampai').value)} · ${({ SEMUA: 'semua cara', TRANSFER: 'transfer', CASH: 'tunai' })[met]}\n\n` +
+      l.map((x, i) => `${i + 1}. ${x.tglTeks} – ${x.rumah} ${x.nama} – ${rp(x.nominal)} (${/CASH/.test(x.metode) ? 'tunai' : 'transfer'}, iuran ${x.bulan})`).join('\n') +
+      `\n\nJumlah: ${l.length} pembayaran · Total ${rp(l.reduce((s, x) => s + x.nominal, 0))}`, e.target);
+  };
+})();
+function tglID(s) { const p = String(s || '').split('-'); return p.length === 3 ? p[2] + '/' + p[1] + '/' + p[0] : ''; }
+function saringRiwayat() {
+  const q = $('#rwCari').value.trim().toLowerCase();
+  return (window._RW ? window._RW.list : []).filter(x => !q || (x.rumah + ' ' + x.nama + ' ' + x.pj).toLowerCase().includes(q));
+}
+async function muatRiwayat() {
+  const el = $('#rwIsi'); el.innerHTML = '<div class="empty">Memuat…</div>';
+  try {
+    window._RW = await call('apiRiwayatBayar', { dari: $('#rwDari').value, sampai: $('#rwSampai').value, metode: document.querySelector('#rwMetode .on').dataset.m });
+    gambarRiwayat();
+  } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+function gambarRiwayat() {
+  const d = window._RW; if (!d) return;
+  const l = saringRiwayat(), tot = l.reduce((s, x) => s + x.nominal, 0);
+  let hari = '';
+  $('#rwIsi').innerHTML = `<div class="stats">
+      <div class="stat"><div class="l">Pembayaran</div><div class="v">${l.length}</div></div>
+      <div class="stat sisa"><div class="l">Total</div><div class="v">${rp(tot)}</div></div>
+      <div class="stat"><div class="l">Transfer</div><div class="v">${rp(d.transfer.total)}</div></div>
+      <div class="stat"><div class="l">Tunai</div><div class="v">${rp(d.tunai.total)}</div></div></div>
+    <div class="card">${l.length ? l.map(x => {
+      const h = x.tgl !== hari ? `<div class="rwHari">${esc(x.tglTeks)}</div>` : ''; hari = x.tgl;
+      return h + `<div class="li"><div class="t"><b>${esc(x.rumah)}</b> ${esc(x.nama)}
+          <div class="muted">Iuran ${esc(x.bulan)}${x.pj ? ' · PJ ' + esc(x.pj) : ''}${x.laporan ? ' · laporan ' + esc(x.laporan) : ''}
+          ${x.links.map((u, i, a) => ` · <a href="${esc(u)}" target="_blank">bukti${a.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div></div>
+        <div style="text-align:right"><b>${rp(x.nominal)}</b><br><span class="sel ${/CASH/.test(x.metode) ? 'kurang' : 'lebih'}" style="margin:0">${/CASH/.test(x.metode) ? 'Tunai' : 'Transfer'}</span></div></div>`;
+    }).join('') : '<div class="muted">Tidak ada pembayaran pada rentang ini.</div>'}</div>`;
+}
+
 /* ---------- Link halaman PJ ---------- */
 function gambarLinkPJ(d) {
   const el = $('#pjLink');

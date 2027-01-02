@@ -580,16 +580,34 @@ async function muatWarga() {
 function gambarWarga() {
   const d = WARGA, q = ($('#wCari') || {}).value || '', fs = ($('#wStatus') || {}).value || '';
   const l = d.warga.filter(w => (!q || (w.rumah + ' ' + w.nama + ' ' + w.pj).toLowerCase().includes(q.toLowerCase())) && (!fs || w.status === fs));
-  $('#warga').innerHTML = `<div class="card"><h3>🏠 Data warga</h3>
+  const iur = w => w.status === 'NONAKTIF' ? 0 : (Number(w.nominal) || d.iuranDefault);
+  const aktif = d.warga.filter(w => w.status !== 'NONAKTIF'), pot = aktif.reduce((t, w) => t + iur(w), 0);
+  const potL = l.reduce((t, w) => t + iur(w), 0), nAktifL = l.filter(w => w.status !== 'NONAKTIF').length;
+  const perPJ = {}; aktif.forEach(w => { const k = w.pj || '(tanpa PJ)'; perPJ[k] = perPJ[k] || { n: 0, t: 0 }; perPJ[k].n++; perPJ[k].t += iur(w); });
+  window._POT = { pot, aktif: aktif.length, non: d.warga.length - aktif.length, perPJ };
+  $('#warga').innerHTML = `<div class="stats">
+      <div class="stat sisa"><div class="l">Potensi iuran / bulan</div><div class="v">${rp(pot)}</div></div>
+      <div class="stat"><div class="l">Potensi / tahun</div><div class="v">${rp(pot * 12)}</div></div>
+      <div class="stat"><div class="l">Rumah aktif</div><div class="v">${aktif.length}</div></div>
+      <div class="stat"><div class="l">Nonaktif (tidak ditagih)</div><div class="v">${d.warga.length - aktif.length}</div></div></div>
+    <div class="card"><details><summary><b>👮 Potensi per PJ penagih</b></summary>
+      ${Object.keys(perPJ).sort().map(k => baris('', k, perPJ[k].n + ' rumah aktif', `<b>${rp(perPJ[k].t)}</b>`)).join('')}</details>
+      <p class="muted" style="margin:8px 0 0">Jumlah bila semua rumah aktif membayar iuran tetapnya setiap bulan.</p>
+      <button class="b" id="salinPot" style="margin-top:8px">📋 Salin potensi iuran</button></div>
+    <div class="card"><h3>🏠 Data warga</h3>
       <p class="muted" style="margin-top:0">Ubah nominal iuran tetap, PJ penagih, atau status per rumah. Iuran standar ${rp(d.iuranDefault)} (sheet Pengaturan). Rumah yang tidak ditagih: status <b>NONAKTIF</b>.</p>
       <div style="display:flex;gap:8px"><input id="wCari" placeholder="Cari rumah / nama / PJ" value="${esc(q)}" style="flex:2">
       <select id="wStatus" style="flex:1"><option value="">Semua</option><option ${fs === 'AKTIF' ? 'selected' : ''}>AKTIF</option><option ${fs === 'NONAKTIF' ? 'selected' : ''}>NONAKTIF</option></select></div>
+      ${q || fs ? `<p class="muted" style="margin:8px 0 0">Hasil filter: ${l.length} rumah (${nAktifL} aktif) · potensi <b>${rp(potL)}</b>/bulan</p>` : ''}
       <div id="wList">${l.map(w => `<div class="li" data-r="${esc(w.rumah)}"><div class="t"><b>${esc(w.rumah)}</b> ${esc(w.nama)}<br>
           <span class="muted">👮 ${esc(w.pj || '-')}${w.catatan ? ' · ' + esc(w.catatan) : ''}</span></div>
           <div style="text-align:right"><b>${w.status === 'NONAKTIF' ? '<span class="muted">Nonaktif</span>' : rp(w.nominal || d.iuranDefault)}</b></div>
           <button class="b" onclick="ubahWarga('${esc(w.rumah)}')">Ubah</button></div>`).join('') || '<div class="muted">Tidak ada.</div>'}</div></div>`;
   const c = $('#wCari'); c.oninput = () => { const p = c.selectionStart; gambarWarga(); const n = $('#wCari'); n.focus(); n.setSelectionRange(p, p); };
   $('#wStatus').onchange = gambarWarga;
+  $('#salinPot').onclick = e => { const P = window._POT;
+    salin(`*Potensi iuran warga*${META && META.nama ? '\n' + META.nama : ''}\n\nRumah aktif: ${P.aktif} (nonaktif ${P.non})\nPotensi per bulan: ${rp(P.pot)}\nPotensi per tahun: ${rp(P.pot * 12)}\n\nPer PJ penagih:\n` +
+      Object.keys(P.perPJ).sort().map(k => `• ${k}: ${P.perPJ[k].n} rumah – ${rp(P.perPJ[k].t)}`).join('\n'), e.target); };
 }
 function ubahWarga(rumah) {
   const w = WARGA.warga.find(x => x.rumah === rumah);

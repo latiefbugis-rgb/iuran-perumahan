@@ -328,8 +328,8 @@ async function muatKas(bulan) {
   finally { $('#kasMuat').textContent = '↻ Muat ulang'; }
 }
 /** Salin teks ke papan klip (dengan cadangan untuk browser lama) */
-function salinTeks(teks, btn) {
-  const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = t, 2500); } };
+function salinTeks(teks, btn, label) {
+  const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = label || '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = t, 2500); } };
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(teks).then(ok).catch(() => cadangan());
   cadangan();
   function cadangan() { const ta = document.createElement('textarea'); ta.value = teks; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { prompt('Salin teks ini:', teks); } ta.remove(); }
@@ -485,7 +485,9 @@ $('#rumah').onchange = isiNominal;
 $('#jmlBulan').onchange = isiNominal;
 $('#bulan').addEventListener('change', isiNominal);
 $('#fotoBox').onclick = () => $('#file').click();
-$('#salinRek').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(M.rekening); $('#salinRek').textContent = 'Tersalin ✓'; };
+/** Ambil nomor rekening saja (deret angka terpanjang, spasi/tanda hubung dibuang) dari teks Info Rekening */
+const noRekening = t => ((String(t).match(/\d[\d\s.-]{4,}\d/g) || []).map(x => x.replace(/\D/g, '')).sort((a, b) => b.length - a.length)[0]) || String(t);
+$('#salinRek').onclick = e => salinTeks(noRekening(M.rekening), e.target, 'Tersalin ✓');
 
 /** Kompres foto (maks 1600px JPEG) agar cepat terkirim */
 function bacaFile(file) {

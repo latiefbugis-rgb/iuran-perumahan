@@ -11,7 +11,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701012355"></script>
+<script src="config.js?v=202701020019"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3; --accent:#e8742a; --accent-d:#c95f1a;
@@ -337,8 +337,8 @@ async function muatKas(bulan) {
   finally { $('#kasMuat').textContent = '↻ Muat ulang'; }
 }
 /** Salin teks ke papan klip (dengan cadangan untuk browser lama) */
-function salinTeks(teks, btn) {
-  const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = t, 2500); } };
+function salinTeks(teks, btn, label) {
+  const ok = () => { if (btn) { const t = btn.textContent; btn.textContent = label || '✓ Tersalin, tempel di grup WA'; setTimeout(() => btn.textContent = t, 2500); } };
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(teks).then(ok).catch(() => cadangan());
   cadangan();
   function cadangan() { const ta = document.createElement('textarea'); ta.value = teks; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); ok(); } catch (e) { prompt('Salin teks ini:', teks); } ta.remove(); }
@@ -494,7 +494,9 @@ $('#rumah').onchange = isiNominal;
 $('#jmlBulan').onchange = isiNominal;
 $('#bulan').addEventListener('change', isiNominal);
 $('#fotoBox').onclick = () => $('#file').click();
-$('#salinRek').onclick = () => { navigator.clipboard && navigator.clipboard.writeText(M.rekening); $('#salinRek').textContent = 'Tersalin ✓'; };
+/** Ambil nomor rekening saja (deret angka terpanjang, spasi/tanda hubung dibuang) dari teks Info Rekening */
+const noRekening = t => ((String(t).match(/\d[\d\s.-]{4,}\d/g) || []).map(x => x.replace(/\D/g, '')).sort((a, b) => b.length - a.length)[0]) || String(t);
+$('#salinRek').onclick = e => salinTeks(noRekening(M.rekening), e.target, 'Tersalin ✓');
 
 /** Kompres foto (maks 1600px JPEG) agar cepat terkirim */
 function bacaFile(file) {

@@ -102,7 +102,7 @@ function pasangTrigger_() {
     .filter(t => t.getHandlerFunction() === 'jalankanHarian')
     .forEach(t => ScriptApp.deleteTrigger(t));
   const jam = Math.min(23, Math.max(0, Number(setting_('Jam Otomasi', 8)) || 8));
-  ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(jam).inTimezone(APP.TZ).create();
+  ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(jam).inTimezone(tz_()).create();
   return jam;
 }
 

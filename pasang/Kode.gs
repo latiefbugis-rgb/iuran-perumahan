@@ -542,7 +542,7 @@ function teksRingkasan_(r) {
  */
 
 const APP = {
-  TZ: 'Asia/Jakarta',
+  TZ: 'Asia/Makassar',
   SH: {
     PENGATURAN: 'Pengaturan',
     WARGA: 'Warga',
@@ -656,9 +656,15 @@ function rupiah_(n) {
   return (v < 0 ? '-Rp' : 'Rp') + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** Zona waktu mengikuti spreadsheet (perumahan di Makassar = WITA), bawaan APP.TZ */
+let _tz = '';
+function tz_() {
+  if (!_tz) { try { _tz = getSS_().getSpreadsheetTimeZone() || APP.TZ; } catch (e) { _tz = APP.TZ; } }
+  return _tz;
+}
 function fmtTgl_(d, f) {
   if (!(d instanceof Date)) return String(d || '');
-  return Utilities.formatDate(d, APP.TZ, f || 'dd/MM/yyyy');
+  return Utilities.formatDate(d, tz_(), f || 'dd/MM/yyyy');
 }
 
 /** Ubah nomor WA ke format 62xxxxxxxx */
@@ -2118,7 +2124,7 @@ function apiRiwayatBayar(key, f) {
   const jam = {};
   semuaAntrian_().forEach(a => {
     if (a.jenis !== 'MASUK' || a.status !== APP.STATUS.OK || Object.prototype.toString.call(a.waktu) !== '[object Date]') return;
-    (jam[rumahKey_(a.rumah) + '|' + a.bulan] = jam[rumahKey_(a.rumah) + '|' + a.bulan] || []).push({ id: a.id, jam: fmtTgl_(a.waktu, 'dd/MM HH:mm'), nominal: a.nominal });
+    (jam[rumahKey_(a.rumah) + '|' + a.bulan] = jam[rumahKey_(a.rumah) + '|' + a.bulan] || []).push({ id: a.id, jam: fmtTgl_(a.waktu, 'dd/MM HH:mm'), t: a.waktu.getTime(), nominal: a.nominal });
   });
   const list = [];
   daftarSheetBulan_().forEach(bln => {
@@ -2140,13 +2146,17 @@ function apiRiwayatBayar(key, f) {
       const rt = bukti[i][0];
       const links = rt ? rt.getRuns().map(x => x.getLinkUrl()).filter(Boolean) : [];
       const lap = jam[rumahKey_(r[M.C_RUMAH - 1]) + '|' + bln] || [];
+      // Waktu pembayaran: jam di sel tanggal; bila hanya tanggal, pakai jam laporan warga pada hari yang sama
+      let waktu = t.getTime();
+      if (fmtTgl_(t, 'HH:mm') === '00:00') { const x = lap.find(y => fmtTgl_(new Date(y.t), 'yyyy-MM-dd') === iso); if (x) waktu = x.t; }
       list.push({
+        waktu: waktu, jam: fmtTgl_(new Date(waktu), 'HH:mm') === '00:00' ? '' : fmtTgl_(new Date(waktu), 'HH:mm'),
         tgl: iso, tglTeks: fmtTgl_(t, 'dd/MM/yyyy'), bulan: bln, rumah: String(r[M.C_RUMAH - 1]), nama: String(r[1]), pj: String(r[M.C_PJ - 1] || ''),
         nominal: nominal, metode: cara, links: links, laporan: lap.map(x => x.id + ' ' + x.jam).join(', '),
       });
     });
   });
-  list.sort((a, b) => a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : bandingRumah_(a.rumah, b.rumah));
+  list.sort((a, b) => b.waktu - a.waktu || bandingRumah_(a.rumah, b.rumah)); // terbaru di atas
   const tot = x => x.reduce((s, y) => s + y.nominal, 0);
   const tr = list.filter(x => !/CASH|TUNAI/.test(x.metode)), ca = list.filter(x => /CASH|TUNAI/.test(x.metode));
   return { list: list, jumlah: list.length, total: tot(list), transfer: { jumlah: tr.length, total: tot(tr) }, tunai: { jumlah: ca.length, total: tot(ca) } };
@@ -2370,7 +2380,7 @@ function pasangTrigger_() {
     .filter(t => t.getHandlerFunction() === 'jalankanHarian')
     .forEach(t => ScriptApp.deleteTrigger(t));
   const jam = Math.min(23, Math.max(0, Number(setting_('Jam Otomasi', 8)) || 8));
-  ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(jam).inTimezone(APP.TZ).create();
+  ScriptApp.newTrigger('jalankanHarian').timeBased().everyDays(1).atHour(jam).inTimezone(tz_()).create();
   return jam;
 }
 

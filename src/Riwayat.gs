@@ -13,7 +13,7 @@ function apiRiwayatBayar(key, f) {
   const jam = {};
   semuaAntrian_().forEach(a => {
     if (a.jenis !== 'MASUK' || a.status !== APP.STATUS.OK || Object.prototype.toString.call(a.waktu) !== '[object Date]') return;
-    (jam[rumahKey_(a.rumah) + '|' + a.bulan] = jam[rumahKey_(a.rumah) + '|' + a.bulan] || []).push({ id: a.id, jam: fmtTgl_(a.waktu, 'dd/MM HH:mm'), nominal: a.nominal });
+    (jam[rumahKey_(a.rumah) + '|' + a.bulan] = jam[rumahKey_(a.rumah) + '|' + a.bulan] || []).push({ id: a.id, jam: fmtTgl_(a.waktu, 'dd/MM HH:mm'), t: a.waktu.getTime(), nominal: a.nominal });
   });
   const list = [];
   daftarSheetBulan_().forEach(bln => {
@@ -35,13 +35,17 @@ function apiRiwayatBayar(key, f) {
       const rt = bukti[i][0];
       const links = rt ? rt.getRuns().map(x => x.getLinkUrl()).filter(Boolean) : [];
       const lap = jam[rumahKey_(r[M.C_RUMAH - 1]) + '|' + bln] || [];
+      // Waktu pembayaran: jam di sel tanggal; bila hanya tanggal, pakai jam laporan warga pada hari yang sama
+      let waktu = t.getTime();
+      if (fmtTgl_(t, 'HH:mm') === '00:00') { const x = lap.find(y => fmtTgl_(new Date(y.t), 'yyyy-MM-dd') === iso); if (x) waktu = x.t; }
       list.push({
+        waktu: waktu, jam: fmtTgl_(new Date(waktu), 'HH:mm') === '00:00' ? '' : fmtTgl_(new Date(waktu), 'HH:mm'),
         tgl: iso, tglTeks: fmtTgl_(t, 'dd/MM/yyyy'), bulan: bln, rumah: String(r[M.C_RUMAH - 1]), nama: String(r[1]), pj: String(r[M.C_PJ - 1] || ''),
         nominal: nominal, metode: cara, links: links, laporan: lap.map(x => x.id + ' ' + x.jam).join(', '),
       });
     });
   });
-  list.sort((a, b) => a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : bandingRumah_(a.rumah, b.rumah));
+  list.sort((a, b) => b.waktu - a.waktu || bandingRumah_(a.rumah, b.rumah)); // terbaru di atas
   const tot = x => x.reduce((s, y) => s + y.nominal, 0);
   const tr = list.filter(x => !/CASH|TUNAI/.test(x.metode)), ca = list.filter(x => /CASH|TUNAI/.test(x.metode));
   return { list: list, jumlah: list.length, total: tot(list), transfer: { jumlah: tr.length, total: tot(tr) }, tunai: { jumlah: ca.length, total: tot(ca) } };

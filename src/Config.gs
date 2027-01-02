@@ -5,7 +5,7 @@
  */
 
 const APP = {
-  TZ: 'Asia/Jakarta',
+  TZ: 'Asia/Makassar',
   SH: {
     PENGATURAN: 'Pengaturan',
     WARGA: 'Warga',
@@ -119,9 +119,15 @@ function rupiah_(n) {
   return (v < 0 ? '-Rp' : 'Rp') + Math.abs(v).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
 }
 
+/** Zona waktu mengikuti spreadsheet (perumahan di Makassar = WITA), bawaan APP.TZ */
+let _tz = '';
+function tz_() {
+  if (!_tz) { try { _tz = getSS_().getSpreadsheetTimeZone() || APP.TZ; } catch (e) { _tz = APP.TZ; } }
+  return _tz;
+}
 function fmtTgl_(d, f) {
   if (!(d instanceof Date)) return String(d || '');
-  return Utilities.formatDate(d, APP.TZ, f || 'dd/MM/yyyy');
+  return Utilities.formatDate(d, tz_(), f || 'dd/MM/yyyy');
 }
 
 /** Ubah nomor WA ke format 62xxxxxxxx */

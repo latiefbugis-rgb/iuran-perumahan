@@ -22,6 +22,8 @@
   .filterBtn button.on { background:var(--blue); border-color:var(--blue); color:#fff; }
   .rwHari { font-weight:800; color:#c95f1a; margin:12px 0 2px; font-size:13px; letter-spacing:.04em; }
   .pjTag { display:inline-block; background:#e7eef9; color:#2f5d94; border-radius:999px; padding:2px 10px; font-weight:700; font-size:13px; margin-right:4px; }
+  .kanan { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .jam { display:inline-block; background:#f3e6d8; color:#8a4a16; border-radius:8px; padding:0 7px; font-weight:800; font-size:13px; margin-right:2px; }
   .badge { background:var(--ink); color:#fff; border-radius:10px; padding:1px 7px; font-size:12px; margin-left:4px; }
   main { max-width:1000px; margin:0 auto; padding:16px; }
   .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:16px; }
@@ -222,6 +224,11 @@ function teksDaftar(judul, bulan, baris, penutup) {
     `\n\nJumlah: ${baris.length} rumah` + (penutup ? '\n' + penutup : '');
 }
 
+// Baris daftar yang rapi di HP: kiri rumah + nama + keterangan, kanan nominal
+function baris(rumah, nama, ket, kanan) {
+  return `<div class="li"><div class="t">${rumah ? `<b>${esc(rumah)}</b> ` : ''}${rumah ? esc(nama) : `<b>${esc(nama)}</b>`}${ket ? `<div class="muted">${esc(ket)}</div>` : ''}</div>${kanan ? `<div class="kanan">${kanan}</div>` : ''}</div>`;
+}
+
 async function muatRingkasan() {
   const el = $('#ringkasan');
   el.innerHTML = '<div class="empty">Memuat…</div>';
@@ -251,12 +258,11 @@ async function muatRingkasan() {
         <button class="b" id="cpBelum">⏳ Belum bayar (${r.belum.length})</button>
         <button class="b" id="cpLalu">⏮️ Belum bayar bulan lalu</button></div></div>
       <div class="card"><h3>⏳ Belum bayar (${r.belum.length})</h3>
-        ${r.belum.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>PJ Security</th></tr>
-          ${r.belum.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.pj)}</td></tr>`).join('')}</table>`
+        ${r.belum.length ? r.belum.map(b => baris(b.rumah, b.nama, b.pj ? 'PJ ' + b.pj : '', '')).join('')
           : '<div class="muted">Semua sudah bayar 🎉</div>'}
       </div>
-      ${dm.length ? `<div class="card"><h3>📅 Lunas di muka (${dm.length})</h3><table><tr><th>Rumah</th><th>Nama</th><th>Lunas sampai</th></tr>
-          ${dm.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.sampai)}</td></tr>`).join('')}</table></div>` : ''}
+      ${dm.length ? `<div class="card"><h3>📅 Lunas di muka (${dm.length})</h3>
+          ${dm.map(b => baris(b.rumah, b.nama, 'Lunas sampai ' + b.sampai + (b.pj ? ' · PJ ' + b.pj : ''), '')).join('')}</div>` : ''}
       <div class="card"><h3>👮 Rekap per PJ penagihan</h3>
         <div style="display:flex;gap:8px;margin-bottom:8px"><select id="rPJ" style="flex:1"><option value="">Semua PJ</option>${[...new Set(semuaR.map(x => x.pj).filter(Boolean))].sort().map(p => `<option>${esc(p)}</option>`).join('')}</select>
           <select id="rMet" style="flex:1"><option value="">Semua cara</option><option value="TRANSFER">Transfer</option><option value="CASH">Tunai</option><option value="DIMUKA">Lunas di muka</option><option value="BELUM">Belum bayar</option></select></div>
@@ -267,13 +273,12 @@ async function muatRingkasan() {
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
         ${(() => { const L = r.sudah.filter(b => b.selisih > 0), K = r.sudah.filter(b => b.selisih < 0);
           return L.length || K.length ? `<p class="muted" style="margin-top:0">${L.length ? `<span class="sel lebih">${L.length} rumah lebih bayar, total ${rp(L.reduce((s, b) => s + b.selisih, 0))}</span> ` : ''}${K.length ? `<span class="sel kurang">${K.length} rumah kurang bayar, total ${rp(-K.reduce((s, b) => s + b.selisih, 0))}</span>` : ''}</p>` : ''; })()}
-        ${r.sudah.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>Tgl</th><th>Metode</th><th class="n">Nominal</th></tr>
-          ${r.sudah.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.tgl)}</td><td>${esc(b.metode)}</td><td class="n">${rp(b.nominal)}${b.selisih ? '<br>' + tagSelisih(b.selisih) : ''}</td></tr>`).join('')}</table>`
+        ${r.sudah.length ? r.sudah.map(b => baris(b.rumah, b.nama, [b.tgl, b.metode === 'CASH' ? 'Tunai' : 'Transfer', b.pj ? 'PJ ' + b.pj : ''].filter(Boolean).join(' · '),
+            `<b>${rp(b.nominal)}</b>${b.selisih ? '<br>' + tagSelisih(b.selisih) : ''}`)).join('')
           : '<div class="muted">Belum ada.</div>'}
       </div>
       <div class="card"><h3>💸 Pengeluaran (${r.keluar.length})</h3>
-        ${r.keluar.length ? `<table><tr><th>Tgl</th><th>Keterangan</th><th class="n">Nominal</th></tr>
-          ${r.keluar.map(k => `<tr><td>${esc(k.tgl)}</td><td>${esc(k.ket)}</td><td class="n">${rp(k.nominal)}</td></tr>`).join('')}</table>`
+        ${r.keluar.length ? r.keluar.map(k => baris('', k.ket, k.tgl, `<b>${rp(k.nominal)}</b>`)).join('')
           : '<div class="muted">Belum ada.</div>'}
       </div>`;
     gambarRekapPJ();
@@ -313,12 +318,11 @@ function gambarRekapPJ() {
   const CARA = { TRANSFER: 'Transfer', CASH: 'Tunai', DIMUKA: 'Lunas di muka', BELUM: 'Belum bayar' };
   let h = '';
   if (!fp && !fm) {
-    h = '<table><tr><th>PJ</th><th>Lunas</th><th>Belum bayar</th></tr>' + grupPJ(semuaR).map(p => `<tr><td><b>${esc(p.pj)}</b></td>
-      <td>${p.lunas}/${p.total}</td><td>${p.belum.length ? esc(p.belum.join(', ')) : '<span style="color:var(--green);font-weight:700">✓ Selesai</span>'}</td></tr>`).join('') + '</table>';
+    h = grupPJ(semuaR).map(p => baris('', p.pj, p.belum.length ? 'Belum: ' + p.belum.join(', ') : '',
+      `<b>${p.lunas}/${p.total}</b>${p.belum.length ? '' : '<br><span style="color:var(--green);font-weight:700">✓ Selesai</span>'}`)).join('');
   } else {
     const l = semuaR.filter(x => (!fp || x.pj === fp) && (!fm || x.cara === fm));
-    h = `<p class="muted">${l.length} rumah${l.some(x => x.nominal) ? ' · ' + rp(l.reduce((s, x) => s + (x.nominal || 0), 0)) : ''}</p>` + (l.length ? '<table><tr><th>Rumah</th><th>Nama</th><th>PJ</th><th>Status</th><th class="n">Nominal</th></tr>' +
-      l.map(x => `<tr><td>${esc(x.rumah)}</td><td>${esc(x.nama)}</td><td>${esc(x.pj)}</td><td>${CARA[x.cara]}${x.tgl ? ' · ' + esc(x.tgl) : ''}</td><td class="n">${x.nominal ? rp(x.nominal) : ''}</td></tr>`).join('') + '</table>' : '');
+    h = `<p class="muted">${l.length} rumah${l.some(x => x.nominal) ? ' · ' + rp(l.reduce((s, x) => s + (x.nominal || 0), 0)) : ''}</p>` + l.map(x => baris(x.rumah, x.nama, [CARA[x.cara], x.tgl, x.pj ? 'PJ ' + x.pj : ''].filter(Boolean).join(' · '), x.nominal ? `<b>${rp(x.nominal)}</b>` : '')).join('');
   }
   $('#rekapPJ').innerHTML = h;
 }
@@ -539,7 +543,7 @@ function gambarRiwayat() {
       <div class="stat"><div class="l">Tunai</div><div class="v">${rp(d.tunai.total)}</div></div></div>
     <div class="card">${l.length ? l.map(x => {
       const h = x.tgl !== hari ? `<div class="rwHari">${esc(x.tglTeks)}</div>` : ''; hari = x.tgl;
-      return h + `<div class="li"><div class="t"><b>${esc(x.rumah)}</b> ${esc(x.nama)}
+      return h + `<div class="li"><div class="t">${x.jam ? `<span class="jam">${esc(x.jam)}</span> ` : ''}<b>${esc(x.rumah)}</b> ${esc(x.nama)}
           <div class="muted">Iuran ${esc(x.bulan)}${x.pj ? ' · PJ ' + esc(x.pj) : ''}${x.laporan ? ' · laporan ' + esc(x.laporan) : ''}
           ${x.links.map((u, i, a) => ` · <a href="${esc(u)}" target="_blank">bukti${a.length > 1 ? ' ' + (i + 1) : ''}</a>`).join('')}</div></div>
         <div style="text-align:right"><b>${rp(x.nominal)}</b><br><span class="sel ${/CASH/.test(x.metode) ? 'kurang' : 'lebih'}" style="margin:0">${/CASH/.test(x.metode) ? 'Tunai' : 'Transfer'}</span></div></div>`;

@@ -528,7 +528,8 @@ eq('bulanSel_: teks tetap', run(`bulanSel_(' Desember 2026 ')`), 'desember 2026'
 // Riwayat pembayaran per tanggal bayar & cara bayar
 {
   const semua = run(`apiRiwayatBayar('adm', {})`);
-  eq('riwayat: ada data, urut tanggal terbaru', semua.jumlah > 0 && semua.list.every((x, i, l) => !i || l[i - 1].tgl >= x.tgl), true);
+  if (!semua.list.every((x, i, l) => !i || l[i - 1].waktu >= x.waktu)) console.log(semua.list.map(x => x.tgl + ' ' + x.waktu + ' ' + x.jam));
+  eq('riwayat: ada data, urut waktu terbaru', semua.jumlah > 0 && semua.list.every((x, i, l) => !i || l[i - 1].waktu >= x.waktu), true);
   eq('riwayat: total = transfer + tunai', semua.total, semua.transfer.total + semua.tunai.total);
   const tr = run(`apiRiwayatBayar('adm', {metode:'TRANSFER'})`), ca = run(`apiRiwayatBayar('adm', {metode:'CASH'})`);
   eq('riwayat: filter transfer / tunai', [tr.list.every(x => !/CASH/.test(x.metode)), ca.list.every(x => /CASH/.test(x.metode)), tr.jumlah + ca.jumlah], [true, true, semua.jumlah]);

@@ -75,7 +75,8 @@ function apiPesan(key, bulan) {
     pencairan: pencairan,
     pengingat: r.belum.map(b => {
       const w = peta[rumahKey_(b.rumah)] || { nama: b.nama, rumah: b.rumah, wa: b.wa, nominal: Number(setting_('Nominal Iuran Default', 0)) };
-      return { rumah: b.rumah, nama: b.nama, pj: b.pj, wa: w.wa, url: w.wa ? linkWA_(w.wa, teksPengingat_(w, bulan)) : '' };
+      const teks = teksPengingat_(w, bulan);
+      return { rumah: b.rumah, nama: b.nama, pj: b.pj, wa: w.wa, teks: teks, url: w.wa ? linkWA_(w.wa, teks) : '' };
     }),
     security: daftarSecurity_().map(s => {
       const list = r.belum.filter(b => b.pj.toLowerCase() === s.nama.toLowerCase());

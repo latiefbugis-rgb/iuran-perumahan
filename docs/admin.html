@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020959"></script>
+<script src="config.js?v=202701021244"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -639,8 +639,11 @@ async function muatKirim() {
       `<p class="muted">Ketuk tombol hijau → WhatsApp terbuka dengan pesan siap kirim → tekan kirim. Tombol yang sudah diketuk berubah menjadi ✓. Bulan: <b>${esc(bln)}</b></p>` +
       blok('📢 Pengumuman iuran', 'Kirim ke grup warga di awal bulan.', p.pengumuman, 'pengumuman_' + bln) +
       `<div class="card"><h3>📨 Pengingat pribadi – ${p.pengingat.length} rumah belum bayar</h3>
-        ${p.pengingat.length ? p.pengingat.map(w => `<div class="li"><div class="t"><b>${esc(w.rumah)}</b> ${esc(w.nama)}<br><span class="muted">${esc(w.pj)}</span></div>
-          ${tombolWA(w.url, 'Ingatkan', 'ingat_' + bln + '_' + w.rumah + '_' + new Date().getDate())}</div>`).join('') : '<div class="muted">Semua sudah bayar 🎉</div>'}
+        ${p.pengingat.length ? `<p class="muted" style="margin-top:0"><b>Ingatkan</b> membuka WhatsApp ke warga itu. <b>Salin</b> menyalin pesannya untuk ditempel sendiri di WhatsApp.</p>
+          <button class="b" id="salinBelumGrup" style="margin-bottom:6px">📋 Salin daftar rumah belum bayar (untuk grup)</button>` : ''}
+        ${p.pengingat.length ? p.pengingat.map((w, i) => `<div class="li"><div class="t"><b>${esc(w.rumah)}</b> ${esc(w.nama)}<br><span class="muted">${esc(w.pj)}</span></div>
+          <div class="btns" style="margin:0"><button class="b" onclick="salin(teksIngat(${i}), this)">Salin</button>
+          ${tombolWA(w.url, 'Ingatkan', 'ingat_' + bln + '_' + w.rumah + '_' + new Date().getDate())}</div></div>`).join('') : '<div class="muted">Semua sudah bayar 🎉</div>'}
       </div>` +
       `<div class="card"><h3>👮 Tagihan ke security</h3>
         ${p.security.map(s => `<div class="li"><div class="t"><b>${esc(s.nama)}</b><br><span class="muted">${s.jumlah} rumah belum bayar</span></div>
@@ -648,7 +651,22 @@ async function muatKirim() {
       </div>` +
       blok('📊 Laporan kas', 'Kirim ke grup warga / grup pengurus (biasanya tanggal 1 untuk bulan lalu).', p.laporan, 'laporan_' + bln) +
       (p.pencairan ? `<div class="card"><h3>💸 Daftar pencairan rutin</h3><div class="msg">${esc(p.pencairan)}</div></div>` : '');
+    window._INGAT = p.pengingat; window._BLN = bln;
+    if ($('#salinBelumGrup')) $('#salinBelumGrup').onclick = function () {
+      const blok = {};
+      p.pengingat.forEach(w => { const b = (String(w.rumah).match(/^[A-Za-z]+/) || ['Lain'])[0].toUpperCase(); (blok[b] = blok[b] || []).push(w.rumah); });
+      salin(`📢 *Pengingat iuran ${bln}*\n\nRumah yang belum tercatat membayar:\n` +
+        Object.keys(blok).map(b => `• Blok ${b}: ${blok[b].join(', ')}`).join('\n') +
+        `\n\nMohon segera membayar dan melapor lewat aplikasi${META && META.formUrl ? ':\n' + META.formUrl : '.'}\nBila sudah membayar, abaikan pesan ini 🙏`, this);
+    };
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
+}
+// Teks pengingat satu rumah: dari server, atau diambil dari link WA (kode lama)
+function teksIngat(i) {
+  const w = window._INGAT[i];
+  if (w.teks) return w.teks;
+  try { const t = new URL(w.url).searchParams.get('text'); if (t) return t; } catch (e) {}
+  return `Assalamualaikum Bapak/Ibu ${w.nama} (rumah ${w.rumah}) 🙏\nMengingatkan iuran bulan ${window._BLN} belum tercatat. Mohon membayar dan melapor lewat aplikasi${META && META.formUrl ? ':\n' + META.formUrl : '.'}\nBila sudah membayar, mohon abaikan pesan ini. Terima kasih.`;
 }
 
 /* ---------- Input manual ---------- */

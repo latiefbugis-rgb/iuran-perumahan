@@ -21,6 +21,16 @@ function namaBulan_(d) {
   return APP.BULAN[Number(fmtTgl_(d, 'M')) - 1] + ' ' + fmtTgl_(d, 'yyyy');
 }
 
+/**
+ * Isi sel "bulan" -> teks "desember 2026". Google Sheets kadang mengubah teks bulan menjadi
+ * tanggal 1 bulan itu; karena zona waktu spreadsheet bisa berbeda, tanggalnya bisa terbaca
+ * 30 Nov 23:00. Digeser 3 hari agar selalu jatuh di bulan yang benar.
+ */
+function bulanSel_(v) {
+  if (v instanceof Date) return namaBulan_(new Date(v.getTime() + 3 * 86400000));
+  return String(v == null ? '' : v).toLowerCase().trim();
+}
+
 function parseBulan_(nama) {
   const p = String(nama || '').trim().toLowerCase().split(/\s+/);
   const m = APP.BULAN.indexOf(p[0]);

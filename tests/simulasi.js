@@ -496,5 +496,9 @@ eq('selisih: bayar 3 bulan di muka 450rb = sesuai', run(`selisihBayar_(150000, '
   let err3 = ''; try { run(`apiPJLink('salah')`); } catch (e) { err3 = e.message; }
   eq('PJ: daftar link butuh kunci dashboard', err3 !== '', true);
 }
+// Sel bulan yang diubah Sheets menjadi tanggal (zona waktu berbeda) tetap terbaca benar
+eq('bulanSel_: 30 Nov 23:00 (= 1 Des di zona lain) -> desember', run(`bulanSel_(new Date(2026, 10, 30, 23, 0))`), 'desember 2026');
+eq('bulanSel_: 1 Des -> desember', run(`bulanSel_(new Date(2026, 11, 1))`), 'desember 2026');
+eq('bulanSel_: teks tetap', run(`bulanSel_(' Desember 2026 ')`), 'desember 2026');
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

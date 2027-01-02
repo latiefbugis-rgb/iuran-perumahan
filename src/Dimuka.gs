@@ -27,7 +27,7 @@ function shDimuka_() {
 
 // Terima teks "desember 2026" atau tanggal (jika Sheets mengubah teks menjadi tanggal)
 function idxBulan_(b) {
-  if (b instanceof Date) return b.getFullYear() * 12 + b.getMonth();
+  if (b instanceof Date) b = bulanSel_(b);
   const p = parseBulan_(String(b || '').toLowerCase().trim());
   return p ? p.y * 12 + p.m : null;
 }

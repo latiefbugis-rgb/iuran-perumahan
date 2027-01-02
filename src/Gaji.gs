@@ -56,7 +56,7 @@ function entriGaji_() {
   return sh.getRange(2, 1, last - 1, KOL_GAJI.length).getValues()
     .filter(r => r[2])
     .map(r => ({
-      tanggal: r[0], periode: r[1] instanceof Date ? namaBulan_(r[1]) : String(r[1]).toLowerCase().trim(), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
+      tanggal: r[0], periode: bulanSel_(r[1]), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
       nominal: Number(r[4]) || 0, ket: String(r[5]), ref: String(r[6]), link: String(r[7]),
     }));
 }

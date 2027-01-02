@@ -245,6 +245,16 @@ function namaBulan_(d) {
   return APP.BULAN[Number(fmtTgl_(d, 'M')) - 1] + ' ' + fmtTgl_(d, 'yyyy');
 }
 
+/**
+ * Isi sel "bulan" -> teks "desember 2026". Google Sheets kadang mengubah teks bulan menjadi
+ * tanggal 1 bulan itu; karena zona waktu spreadsheet bisa berbeda, tanggalnya bisa terbaca
+ * 30 Nov 23:00. Digeser 3 hari agar selalu jatuh di bulan yang benar.
+ */
+function bulanSel_(v) {
+  if (v instanceof Date) return namaBulan_(new Date(v.getTime() + 3 * 86400000));
+  return String(v == null ? '' : v).toLowerCase().trim();
+}
+
 function parseBulan_(nama) {
   const p = String(nama || '').trim().toLowerCase().split(/\s+/);
   const m = APP.BULAN.indexOf(p[0]);
@@ -1009,7 +1019,7 @@ function shDimuka_() {
 
 // Terima teks "desember 2026" atau tanggal (jika Sheets mengubah teks menjadi tanggal)
 function idxBulan_(b) {
-  if (b instanceof Date) return b.getFullYear() * 12 + b.getMonth();
+  if (b instanceof Date) b = bulanSel_(b);
   const p = parseBulan_(String(b || '').toLowerCase().trim());
   return p ? p.y * 12 + p.m : null;
 }
@@ -1259,7 +1269,7 @@ function entriGaji_() {
   return sh.getRange(2, 1, last - 1, KOL_GAJI.length).getValues()
     .filter(r => r[2])
     .map(r => ({
-      tanggal: r[0], periode: r[1] instanceof Date ? namaBulan_(r[1]) : String(r[1]).toLowerCase().trim(), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
+      tanggal: r[0], periode: bulanSel_(r[1]), security: String(r[2]), jenis: String(r[3]).toUpperCase(),
       nominal: Number(r[4]) || 0, ket: String(r[5]), ref: String(r[6]), link: String(r[7]),
     }));
 }
@@ -2477,7 +2487,7 @@ function txt_(v) { return v === '' || v === null || v === undefined ? '' : "'" +
 function tambahAntrian_(o) {
   shAntrian_().appendRow([
     o.id, o.waktu || new Date(), o.jenis, o.metode || '', txt_(o.rumah || ''), Number(o.nominal) || 0,
-    o.bulan, o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
+    txt_(o.bulan || ''), o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
     o.fileId || '', o.link || '', o.status || APP.STATUS.MENUNGGU, '', '', '', o.pemegang || '', o.tunai || '',
     Number(o.jumlahBulan) > 1 ? Number(o.jumlahBulan) : '',
   ]);
@@ -2486,7 +2496,7 @@ function tambahAntrian_(o) {
 function objAntrian_(r, row) {
   return {
     row: row, id: String(r[0]), waktu: r[1], jenis: String(r[2]), metode: String(r[3]),
-    rumah: String(r[4]), nominal: Number(r[5]) || 0, bulan: String(r[6]), ket: String(r[7]),
+    rumah: String(r[4]), nominal: Number(r[5]) || 0, bulan: bulanSel_(r[6]), ket: String(r[7]),
     pengirim: normWA_(r[8]), namaPengirim: String(r[9]), chatId: String(r[10]),
     fileId: String(r[11]), link: String(r[12]), status: String(r[13]),
     oleh: String(r[14]), waktuProses: r[15], catatan: String(r[16]),

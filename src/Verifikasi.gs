@@ -35,7 +35,7 @@ function txt_(v) { return v === '' || v === null || v === undefined ? '' : "'" +
 function tambahAntrian_(o) {
   shAntrian_().appendRow([
     o.id, o.waktu || new Date(), o.jenis, o.metode || '', txt_(o.rumah || ''), Number(o.nominal) || 0,
-    o.bulan, o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
+    txt_(o.bulan || ''), o.ket || '', txt_(o.pengirim || ''), o.namaPengirim || '', txt_(o.chatId || ''),
     o.fileId || '', o.link || '', o.status || APP.STATUS.MENUNGGU, '', '', '', o.pemegang || '', o.tunai || '',
     Number(o.jumlahBulan) > 1 ? Number(o.jumlahBulan) : '',
   ]);
@@ -44,7 +44,7 @@ function tambahAntrian_(o) {
 function objAntrian_(r, row) {
   return {
     row: row, id: String(r[0]), waktu: r[1], jenis: String(r[2]), metode: String(r[3]),
-    rumah: String(r[4]), nominal: Number(r[5]) || 0, bulan: String(r[6]), ket: String(r[7]),
+    rumah: String(r[4]), nominal: Number(r[5]) || 0, bulan: bulanSel_(r[6]), ket: String(r[7]),
     pengirim: normWA_(r[8]), namaPengirim: String(r[9]), chatId: String(r[10]),
     fileId: String(r[11]), link: String(r[12]), status: String(r[13]),
     oleh: String(r[14]), waktuProses: r[15], catatan: String(r[16]),

@@ -11,7 +11,7 @@
 <link rel="manifest" href="pj.webmanifest">
 <link rel="icon" href="icon-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020057"></script>
+<script src="config.js?v=202701020627"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3; --accent:#e8742a; --accent-d:#c95f1a;
@@ -70,11 +70,13 @@ const call = (fn, ...a) => fetch(window.IURAN_API, { method: 'POST', body: JSON.
 // Kode dari link (#k=...) disimpan di HP ini lalu dihapus dari alamat
 const KODE = (function () {
   const m = location.hash.match(/k=([^&]+)/);
-  try {
-    if (m) { localStorage.setItem('iuran_pj_kode', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
-    return localStorage.getItem('iuran_pj_kode') || '';
-  } catch (e) { return m ? decodeURIComponent(m[1]) : ''; }
+  let k = m ? decodeURIComponent(m[1]) : '';
+  try { if (k) localStorage.setItem('iuran_pj_kode', k); else k = localStorage.getItem('iuran_pj_kode') || ''; } catch (e) {}
+  // Kode tetap di alamat agar ikon Layar Utama iPhone ikut membawanya
+  if (k && !m) history.replaceState(null, '', location.pathname + '#k=' + encodeURIComponent(k));
+  return k;
 })();
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); }
 let D = null, F = 'belum';
 function salin(teks, btn) {
   const asli = btn.textContent, ok = () => { btn.textContent = '✓ Tersalin'; setTimeout(() => btn.textContent = asli, 2500); };
@@ -114,7 +116,10 @@ function gambar() {
     `\n\nTotal: ${rp(d.totalTagihan)}`, e.target);
 }
 async function muat() {
-  if (!KODE) { $('main').innerHTML = '<div class="card"><b>🔒 Khusus PJ penagihan</b><p class="hint">Buka link PJ yang dikirim bendahara satu kali di HP ini. Setelah itu halaman bisa dibuka langsung dari layar HP.</p></div>'; return; }
+  if (!KODE) { $('main').innerHTML = '<div class="card"><b>🔒 Khusus PJ penagihan</b><p class="hint">Tempel link PJ yang dikirim bendahara di bawah ini. Cukup sekali di HP ini.</p><input id="tempel" placeholder="Tempel link PJ di sini" style="width:100%;padding:12px;border:1px solid var(--line);border-radius:14px;font:inherit"><button class="big-btn" id="pakai">Buka</button></div>';
+    $('#pakai').onclick = () => { const mm = $('#tempel').value.match(/k=([0-9a-f]+)/i); if (!mm) { alert('Link tidak dikenali.'); return; }
+      try { localStorage.setItem('iuran_pj_kode', mm[1]); } catch (e) {} location.replace(location.pathname + '#k=' + mm[1]); location.reload(); };
+    return; }
   try { D = await call('apiPJ', KODE); gambar(); }
   catch (e) { $('main').innerHTML = `<div class="err">${esc(e.message || e)}</div>`; }
 }

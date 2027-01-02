@@ -688,7 +688,7 @@ document.querySelectorAll('[data-aksi]').forEach(b => b.onclick = async () => {
     muatRingkasan();
     call('apiAntrian').then(l => $('#badge').innerHTML = l.length ? `<span class="badge">${l.length}</span>` : '').catch(() => {});
   } catch (e) {
-    $('#ringkasan').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`;
+    if ($('#ringkasan')) $('#ringkasan').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`;
   }
 })();
 </script>

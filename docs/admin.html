@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020057"></script>
+<script src="config.js?v=202701020627"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -162,16 +162,30 @@
 <div id="zoom"><img alt=""></div>
 
 <script>
-// Kunci dari link dashboard (#key=...) disimpan di HP ini, lalu dihapus dari alamat
+// Kunci dari link dashboard (#key=...) disimpan di HP ini.
+// Kunci sengaja tetap di alamat: di iPhone, ikon Layar Utama memakai alamat saat ditambahkan
+// dan tidak berbagi penyimpanan dengan Safari.
 const KEY = (function () {
   const m = location.hash.match(/key=([^&]+)/);
+  let k = m ? decodeURIComponent(m[1]) : '';
   try {
-    if (m) { localStorage.setItem('iuran_admin_key', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); }
-    return localStorage.getItem('iuran_admin_key') || '';
-  } catch (e) { return m ? decodeURIComponent(m[1]) : ''; }
+    if (k) localStorage.setItem('iuran_admin_key', k); else k = localStorage.getItem('iuran_admin_key') || '';
+  } catch (e) {}
+  if (k && !m) history.replaceState(null, '', location.pathname + '#key=' + encodeURIComponent(k));
+  return k;
 })();
+if (/iPhone|iPad|iPod/.test(navigator.userAgent)) { const l = document.querySelector('link[rel=manifest]'); if (l) l.remove(); }
 if (!KEY) document.addEventListener('DOMContentLoaded', () => {
-  document.querySelector('main').innerHTML = '<div class="card"><h3>🔒 Khusus bendahara</h3><p>Buka <b>link dashboard</b> dari spreadsheet (menu 🏠 Iuran › Lihat link aplikasi) satu kali di HP ini. Setelah itu aplikasi bisa dibuka langsung dari layar HP.</p></div>';
+  document.querySelector('main').innerHTML = '<div class="card"><h3>🔒 Khusus bendahara</h3><p>Tempel <b>link dashboard</b> dari spreadsheet (menu 🏠 Iuran › Lihat link aplikasi) di bawah ini. Cukup sekali di HP ini.</p>' +
+    '<input id="tempelKey" placeholder="Tempel link dashboard di sini" style="width:100%;padding:12px;border:1px solid #e5d6c5;border-radius:14px;font:inherit">' +
+    '<button class="b" id="pakaiKey" style="margin-top:10px">Buka dashboard</button></div>';
+  document.getElementById('pakaiKey').onclick = () => {
+    const v = document.getElementById('tempelKey').value.trim(), mm = v.match(/key=([^&#\s]+)/);
+    const k = mm ? decodeURIComponent(mm[1]) : (/^[0-9a-f]{16,}$/i.test(v) ? v : '');
+    if (!k) { alert('Link tidak dikenali. Salin link Dashboard Bendahara dari menu 🏠 Iuran › Lihat link aplikasi.'); return; }
+    try { localStorage.setItem('iuran_admin_key', k); } catch (e) {}
+    location.replace(location.pathname + '#key=' + encodeURIComponent(k)); location.reload();
+  };
 });
 let META = null;
 const $ = s => document.querySelector(s);
@@ -707,7 +721,7 @@ document.querySelectorAll('[data-aksi]').forEach(b => b.onclick = async () => {
     muatRingkasan();
     call('apiAntrian').then(l => $('#badge').innerHTML = l.length ? `<span class="badge">${l.length}</span>` : '').catch(() => {});
   } catch (e) {
-    $('#ringkasan').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`;
+    if ($('#ringkasan')) $('#ringkasan').innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`;
   }
 })();
 </script>

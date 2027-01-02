@@ -44,6 +44,19 @@ function daftarDimuka_() {
   return _dimukaCache;
 }
 
+/**
+ * Selisih pembayaran terhadap iuran: iuran × jumlah bulan yang dibayar
+ * (1 + bulan di muka yang dimulai tepat sesudah `bulan`). >0 lebih bayar, <0 kurang bayar.
+ */
+function selisihBayar_(iuran, rumah, bulan, nominal) {
+  iuran = Number(iuran) || 0; nominal = Number(nominal) || 0;
+  if (!iuran || !nominal) return { harus: 0, selisih: 0, bulan: 1 };
+  const i = idxBulan_(bulan), k = rumahKey_(rumah);
+  const d = i === null ? null : daftarDimuka_().find(x => x.key === k && x.dari === i + 1);
+  const n = 1 + (d ? d.sampai - d.dari + 1 : 0);
+  return { harus: iuran * n, selisih: nominal - iuran * n, bulan: n };
+}
+
 /** Periode bayar di muka yang mencakup rumah & bulan ini, atau null */
 function dimukaUntuk_(rumah, bulan) {
   const k = rumahKey_(rumah), i = idxBulan_(bulan);

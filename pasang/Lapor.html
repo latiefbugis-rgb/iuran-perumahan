@@ -594,7 +594,7 @@ function gambarTagihan(t) {
     </div>
     <h2 class="judul" style="margin-top:20px">Riwayat pembayaran</h2>
     ${t.riwayat.length ? t.riwayat.map(x => `<div class="row"><div class="ket"><b>${esc(x.bulan)}</b>${x.status === 'L' ? esc([x.tgl, x.metode].filter(Boolean).join(' · ')) : x.status === 'M' ? 's/d ' + esc(x.sampai) : ''}</div>
-      <div style="text-align:right">${lbl[x.status]}${x.status === 'L' ? `<div class="rp">${rp(x.nominal)}</div>` : ''}</div></div>`).join('')
+      <div style="text-align:right">${lbl[x.status]}${x.status === 'L' ? `<div class="rp">${rp(x.nominal)}</div>${x.selisih ? `<div class="hint" style="color:${x.selisih > 0 ? 'var(--blue)' : 'var(--red)'}">${x.selisih > 0 ? 'lebih ' : 'kurang '}${rp(Math.abs(x.selisih))}</div>` : ''}` : ''}</div></div>`).join('')
       : '<p class="hint">Belum ada data.</p>'}`;
 }
 $('#btnCek').onclick = async () => {

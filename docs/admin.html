@@ -11,7 +11,7 @@
 <link rel="manifest" href="admin.webmanifest">
 <link rel="icon" href="icon-admin-192.png?v=2">
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=2">
-<script src="config.js?v=202701020019"></script>
+<script src="config.js?v=202701020024"></script>
 <style>
   @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,700;9..144,800&family=Nunito:wght@400;600;700;800&display=swap');
   :root { --bg:#fbf4ec; --card:#fffaf5; --ink:#1f3b2c; --muted:#7b6f63; --line:#efe2d3;
@@ -53,6 +53,9 @@
   input:focus, select:focus, textarea:focus { outline:2px solid #f6c39b; border-color:var(--blue); }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
   .btns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .sel { display:inline-block; font-size:12px; font-weight:700; padding:2px 8px; border-radius:999px; white-space:nowrap; }
+  .sel.ok { background:#e4f1e6; color:var(--green); } .sel.lebih { background:#e3eef8; color:#2f6fa8; } .sel.kurang { background:#fbe3df; color:var(--red); }
+  .selBox { margin:8px 0 4px; }
   button.b { padding:10px 18px; border-radius:999px; border:1px solid var(--line); background:#fff; font:inherit; font-size:14px; font-weight:700; color:var(--ink); cursor:pointer; }
   button.b.pri { background:var(--blue); color:#fff; border-color:var(--blue); }
   button.b.ok { background:var(--green); color:#fff; border-color:var(--green); }
@@ -238,8 +241,10 @@ async function muatRingkasan() {
         <button class="b" id="salinPJ">📋 Salin rekap PJ</button> <button class="b" id="salinKas">📋 Salin laporan kas</button></div>
       <div class="card"><h3>🧾 Tagihan per rumah (semua bulan)</h3><div id="tunggakan"><div class="muted">Menghitung…</div></div></div>
       <div class="card"><h3>✅ Sudah bayar (${r.sudah.length})</h3>
+        ${(() => { const L = r.sudah.filter(b => b.selisih > 0), K = r.sudah.filter(b => b.selisih < 0);
+          return L.length || K.length ? `<p class="muted" style="margin-top:0">${L.length ? `<span class="sel lebih">${L.length} rumah lebih bayar, total ${rp(L.reduce((s, b) => s + b.selisih, 0))}</span> ` : ''}${K.length ? `<span class="sel kurang">${K.length} rumah kurang bayar, total ${rp(-K.reduce((s, b) => s + b.selisih, 0))}</span>` : ''}</p>` : ''; })()}
         ${r.sudah.length ? `<table><tr><th>Rumah</th><th>Nama</th><th>Tgl</th><th>Metode</th><th class="n">Nominal</th></tr>
-          ${r.sudah.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.tgl)}</td><td>${esc(b.metode)}</td><td class="n">${rp(b.nominal)}</td></tr>`).join('')}</table>`
+          ${r.sudah.map(b => `<tr><td>${esc(b.rumah)}</td><td>${esc(b.nama)}</td><td>${esc(b.tgl)}</td><td>${esc(b.metode)}</td><td class="n">${rp(b.nominal)}${b.selisih ? '<br>' + tagSelisih(b.selisih) : ''}</td></tr>`).join('')}</table>`
           : '<div class="muted">Belum ada.</div>'}
       </div>
       <div class="card"><h3>💸 Pengeluaran (${r.keluar.length})</h3>
@@ -308,6 +313,21 @@ async function muatTunggakan() {
   } catch (e) { el.innerHTML = `<div class="muted">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 
+/* ---------- Tanda lebih / kurang bayar ---------- */
+function tagSelisih(s) {
+  if (!s) return '<span class="sel ok">✓ Sesuai</span>';
+  return s > 0 ? `<span class="sel lebih">Lebih ${rp(s)}</span>` : `<span class="sel kurang">Kurang ${rp(-s)}</span>`;
+}
+function hitungSelisih(card) {
+  const f = n => card.querySelector(`[data-f="${n}"]`);
+  const w = META.rumah.find(x => x.rumah === f('rumah').value), n = Number(f('jumlahBulan').value) || 1, nom = Number(f('nominal').value) || 0;
+  const el = card.querySelector('.selBox');
+  if (!w || !w.nominal || !nom) { el.innerHTML = ''; return; }
+  const harus = w.nominal * n;
+  el.innerHTML = `Iuran ${esc(w.rumah)}: ${rp(w.nominal)}${n > 1 ? ' × ' + n + ' bulan = ' + rp(harus) : ''} → ${tagSelisih(nom - harus)}` +
+    (nom - harus < 0 ? ' <span class="muted">Periksa kembali sebelum verifikasi.</span>' : nom - harus > 0 ? ' <span class="muted">Kelebihan ikut tercatat sebagai pemasukan kas.</span>' : '');
+}
+
 /* ---------- Antrian verifikasi ---------- */
 async function muatAntrian() {
   const el = $('#listAntrian');
@@ -332,6 +352,7 @@ async function muatAntrian() {
             ${a.jenis === 'MASUK' ? `<div><label>Untuk berapa bulan</label><select data-f="jumlahBulan">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n => `<option value="${n}" ${n === (a.jumlahBulan || 1) ? 'selected' : ''}>${n === 1 ? '1 bulan' : n + ' bulan (bayar di muka)'}</option>`).join('')}</select></div>` : ''}
             <div><label>Bulan</label><select data-f="bulan">${META.pilihanBulan.concat(META.pilihanBulan.includes(a.bulan) ? [] : [a.bulan]).map(b => `<option ${b === a.bulan ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select></div>
           </div>
+          ${a.jenis === 'MASUK' ? '<div class="selBox muted"></div>' : ''}
           ${a.jenis === 'MASUK' ? `<div class="row cashbox" ${a.metode === 'CASH' ? '' : 'hidden'}>
             <div><label>Uang tunai dipegang</label><select data-f="pemegang">
               <option value="">Bendahara (diterima langsung)</option>
@@ -349,6 +370,11 @@ async function muatAntrian() {
           </div>
         </div>
       </div>`).join('');
+    el.querySelectorAll('.q').forEach(card => {
+      if (!card.querySelector('.selBox')) return;
+      ['rumah', 'nominal', 'jumlahBulan'].forEach(n => { const x = card.querySelector(`[data-f="${n}"]`); if (x) x.addEventListener(n === 'nominal' ? 'input' : 'change', () => hitungSelisih(card)); });
+      hitungSelisih(card);
+    });
   } catch (e) { el.innerHTML = `<div class="empty">Gagal memuat: ${esc(e.message)}</div>`; }
 }
 

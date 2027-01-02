@@ -474,12 +474,14 @@ function ringkasanBulan_(nama) {
   const last = barisTerakhir_(sh, M.C_RUMAH);
   const rows = last >= M.FIRST ? sh.getRange(M.FIRST, 1, last - M.FIRST + 1, 8).getValues() : [];
   const sudah = [], belum = [], dimuka = [];
+  const iuran = {};
+  daftarWarga_().forEach(w => { iuran[w.key] = w.nominal; });
   rows.forEach(r => {
     const o = {
       nama: String(r[1]), rumah: String(r[2]), wa: normWA_(r[3]), pj: String(r[4]),
       tgl: fmtTgl_(r[5]), nominal: Number(r[6]) || 0, metode: String(r[7]),
     };
-    if (o.nominal > 0) sudah.push(o);
+    if (o.nominal > 0) { o.selisih = selisihBayar_(iuran[rumahKey_(o.rumah)], o.rumah, nama, o.nominal).selisih; sudah.push(o); }
     else { const d = dimukaUntuk_(o.rumah, nama); if (d) { o.sampai = d.sampaiTeks; dimuka.push(o); } else belum.push(o); }
   });
   const lastE = barisTerakhir_(sh, M.E_KET);
@@ -1019,6 +1021,19 @@ function daftarDimuka_() {
     .map(r => ({ rumah: String(r[0]).trim(), key: rumahKey_(r[0]), dari: idxBulan_(r[1]), sampai: idxBulan_(r[2]),
       sampaiTeks: teksIdx_(idxBulan_(r[2])), nominal: Number(r[3]) || 0, ket: String(r[5] || '') }));
   return _dimukaCache;
+}
+
+/**
+ * Selisih pembayaran terhadap iuran: iuran × jumlah bulan yang dibayar
+ * (1 + bulan di muka yang dimulai tepat sesudah `bulan`). >0 lebih bayar, <0 kurang bayar.
+ */
+function selisihBayar_(iuran, rumah, bulan, nominal) {
+  iuran = Number(iuran) || 0; nominal = Number(nominal) || 0;
+  if (!iuran || !nominal) return { harus: 0, selisih: 0, bulan: 1 };
+  const i = idxBulan_(bulan), k = rumahKey_(rumah);
+  const d = i === null ? null : daftarDimuka_().find(x => x.key === k && x.dari === i + 1);
+  const n = 1 + (d ? d.sampai - d.dari + 1 : 0);
+  return { harus: iuran * n, selisih: nominal - iuran * n, bulan: n };
 }
 
 /** Periode bayar di muka yang mencakup rumah & bulan ini, atau null */
@@ -2305,7 +2320,7 @@ function tagihanRumah_(w, rw) {
   const riwayat = [];
   rw.bulanList.forEach(bln => {
     const d = (rw.data[w.key] || {})[bln];
-    if (d && d.nominal > 0) return riwayat.push({ bulan: bln, status: 'L', nominal: d.nominal, tgl: d.tgl, metode: d.metode });
+    if (d && d.nominal > 0) return riwayat.push({ bulan: bln, status: 'L', nominal: d.nominal, tgl: d.tgl, metode: d.metode, selisih: selisihBayar_(w.nominal, w.rumah, bln, d.nominal).selisih });
     const dm = dimukaUntuk_(w.rumah, bln);
     if (dm) return riwayat.push({ bulan: bln, status: 'M', sampai: dm.sampaiTeks });
     if (d) riwayat.push({ bulan: bln, status: 'B', nominal: w.nominal });

@@ -471,5 +471,10 @@ eq('jabatan kosong = security', run(`labelGaji_('Pak Budi', 'x')`), 'Gaji securi
   eq('manifest: izin pembaruan & web app publik', [man.oauthScopes.includes('https://www.googleapis.com/auth/script.projects'), man.oauthScopes.includes('https://www.googleapis.com/auth/script.deployments'), man.webapp.access], [true, true, 'ANYONE_ANONYMOUS']);
   ctx.UrlFetchApp.fetch = asliFetch; ctx.Utilities.computeDigest = asliDigest;
 }
+// Tanda lebih / kurang bayar
+eq('selisih: 160rb untuk iuran 150rb = lebih 10rb', run(`selisihBayar_(150000, 'Z9', 'maret 2027', 160000).selisih`), 10000);
+eq('selisih: 100rb = kurang 50rb', run(`selisihBayar_(150000, 'Z9', 'maret 2027', 100000).selisih`), -50000);
+run(`catatDimuka_('Z9', 'maret 2027', 3, 450000, new Date(), 'T')`);
+eq('selisih: bayar 3 bulan di muka 450rb = sesuai', run(`selisihBayar_(150000, 'Z9', 'maret 2027', 450000)`), { harus: 450000, selisih: 0, bulan: 3 });
 ctx.Date = TetapDate;
 console.log(fails ? `\n${fails} GAGAL` : '\nSEMUA LULUS');

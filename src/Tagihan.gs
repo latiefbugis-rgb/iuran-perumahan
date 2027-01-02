@@ -31,7 +31,7 @@ function tagihanRumah_(w, rw) {
   const riwayat = [];
   rw.bulanList.forEach(bln => {
     const d = (rw.data[w.key] || {})[bln];
-    if (d && d.nominal > 0) return riwayat.push({ bulan: bln, status: 'L', nominal: d.nominal, tgl: d.tgl, metode: d.metode });
+    if (d && d.nominal > 0) return riwayat.push({ bulan: bln, status: 'L', nominal: d.nominal, tgl: d.tgl, metode: d.metode, selisih: selisihBayar_(w.nominal, w.rumah, bln, d.nominal).selisih });
     const dm = dimukaUntuk_(w.rumah, bln);
     if (dm) return riwayat.push({ bulan: bln, status: 'M', sampai: dm.sampaiTeks });
     if (d) riwayat.push({ bulan: bln, status: 'B', nominal: w.nominal });

@@ -253,12 +253,14 @@ function ringkasanBulan_(nama) {
   const last = barisTerakhir_(sh, M.C_RUMAH);
   const rows = last >= M.FIRST ? sh.getRange(M.FIRST, 1, last - M.FIRST + 1, 8).getValues() : [];
   const sudah = [], belum = [], dimuka = [];
+  const iuran = {};
+  daftarWarga_().forEach(w => { iuran[w.key] = w.nominal; });
   rows.forEach(r => {
     const o = {
       nama: String(r[1]), rumah: String(r[2]), wa: normWA_(r[3]), pj: String(r[4]),
       tgl: fmtTgl_(r[5]), nominal: Number(r[6]) || 0, metode: String(r[7]),
     };
-    if (o.nominal > 0) sudah.push(o);
+    if (o.nominal > 0) { o.selisih = selisihBayar_(iuran[rumahKey_(o.rumah)], o.rumah, nama, o.nominal).selisih; sudah.push(o); }
     else { const d = dimukaUntuk_(o.rumah, nama); if (d) { o.sampai = d.sampaiTeks; dimuka.push(o); } else belum.push(o); }
   });
   const lastE = barisTerakhir_(sh, M.E_KET);
